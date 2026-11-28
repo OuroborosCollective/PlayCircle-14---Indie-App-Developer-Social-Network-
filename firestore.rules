@@ -1,0 +1,820 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Pillar 0: Default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Global Helpers ---
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isVerifiedUser() && request.auth.uid == userId;
+    }
+
+    function isAdmin() {
+      return isVerifiedUser() && (
+        request.auth.token.email == 'projectouroboroscollective@gmail.com' ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    // --- Validation Blueprints ---
+    function isValidUserPublic(data) {
+      return data.keys().hasAll(['uid', 'displayName', 'handle', 'role', 'xp', 'testsCompleted', 'reviewsWritten', 'appsSubmitted', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'displayName', 'handle', 'photoURL', 'bio', 'developerConsoleId', 'playDeveloperUrl', 'deviceModel', 'androidVersion', 'interests', 'role', 'xp', 'qualityPoints', 'feedbackQualityAvg', 'githubLogin', 'githubProfileUrl', 'testsCompleted', 'reviewsWritten', 'appsSubmitted', 'createdAt', 'updatedAt'])
+        && isValidId(data.uid)
+        && data.displayName is string && data.displayName.size() >= 2 && data.displayName.size() <= 80
+        && data.handle is string && data.handle.size() >= 2 && data.handle.size() <= 40 && data.handle.matches('^[a-zA-Z0-9_\\.]+$')
+        && (!('photoURL' in data) || (data.photoURL is string && data.photoURL.size() <= 500))
+        && (!('bio' in data) || (data.bio is string && data.bio.size() <= 400))
+        && (!('developerConsoleId' in data) || (data.developerConsoleId is string && data.developerConsoleId.size() <= 120))
+        && (!('playDeveloperUrl' in data) || (data.playDeveloperUrl is string && data.playDeveloperUrl.size() <= 300))
+        && (!('deviceModel' in data) || (data.deviceModel is string && data.deviceModel.size() <= 80))
+        && (!('androidVersion' in data) || (data.androidVersion is string && data.androidVersion.size() <= 30))
+        && (!('interests' in data) || (data.interests is list && data.interests.size() <= 10 && (data.interests.size() == 0 || (data.interests[0] is string && data.interests[0].size() <= 60))))
+        && data.role in ['tester', 'developer', 'moderator', 'admin']
+        && data.xp is number && data.xp >= 0
+        && (!('qualityPoints' in data) || (data.qualityPoints is number && data.qualityPoints >= 0))
+        && (!('feedbackQualityAvg' in data) || (data.feedbackQualityAvg is number && data.feedbackQualityAvg >= 0 && data.feedbackQualityAvg <= 100))
+        && (!('githubLogin' in data) || (data.githubLogin is string && data.githubLogin.size() <= 40))
+        && (!('githubProfileUrl' in data) || (data.githubProfileUrl is string && data.githubProfileUrl.size() <= 200))
+        && data.testsCompleted is number && data.testsCompleted >= 0
+        && data.reviewsWritten is number && data.reviewsWritten >= 0
+        && data.appsSubmitted is number && data.appsSubmitted >= 0
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidUserPrivate(data) {
+      return data.keys().hasAll(['uid', 'email', 'emailNotifications', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'email', 'emailNotifications', 'dsgvoConsentAt', 'updatedAt'])
+        && isValidId(data.uid)
+        && data.email is string && data.email.size() >= 3 && data.email.size() <= 254
+        && data.emailNotifications is bool
+        && (!('dsgvoConsentAt' in data) || data.dsgvoConsentAt is timestamp)
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidRbacRole(data) {
+      return data.keys().hasAll(['roleId', 'label', 'permissions', 'updatedBy', 'updatedAt'])
+        && data.keys().hasOnly(['roleId', 'label', 'permissions', 'updatedBy', 'updatedAt'])
+        && data.roleId in ['tester', 'developer', 'moderator', 'admin']
+        && data.label is string && data.label.size() >= 2 && data.label.size() <= 60
+        && data.permissions is list && data.permissions.size() <= 30 && (data.permissions.size() == 0 || (data.permissions[0] is string && data.permissions[0].size() <= 64))
+        && isValidId(data.updatedBy)
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidIndieApp(data) {
+      return data.keys().hasAll(['ownerId', 'ownerName', 'ownerHandle', 'title', 'packageName', 'category', 'playOptInUrl', 'description', 'status', 'targetTesters', 'testersCount', 'qualityScore', 'commentsCount', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'ownerName', 'ownerHandle', 'title', 'packageName', 'category', 'playOptInUrl', 'description', 'testingFocus', 'videoUrl', 'githubRepoFullName', 'githubRepoUrl', 'apkCollabOpen', 'status', 'targetTesters', 'testersCount', 'qualityScore', 'commentsCount', 'createdAt', 'updatedAt'])
+        && isValidId(data.ownerId)
+        && data.ownerName is string && data.ownerName.size() >= 2 && data.ownerName.size() <= 80
+        && data.ownerHandle is string && data.ownerHandle.size() >= 2 && data.ownerHandle.size() <= 40
+        && data.title is string && data.title.size() >= 2 && data.title.size() <= 100
+        && data.packageName is string && data.packageName.size() >= 3 && data.packageName.size() <= 150 && data.packageName.matches('^[a-zA-Z][a-zA-Z0-9_]*(\\.[a-zA-Z0-9_]+)+$')
+        && data.category is string && data.category.size() >= 2 && data.category.size() <= 60
+        && data.playOptInUrl is string && data.playOptInUrl.size() >= 10 && data.playOptInUrl.size() <= 400
+        && data.description is string && data.description.size() >= 10 && data.description.size() <= 2000
+        && (!('testingFocus' in data) || (data.testingFocus is string && data.testingFocus.size() <= 500))
+        && (!('videoUrl' in data) || (data.videoUrl is string && data.videoUrl.size() <= 500))
+        && (!('githubRepoFullName' in data) || (data.githubRepoFullName is string && data.githubRepoFullName.size() <= 140))
+        && (!('githubRepoUrl' in data) || (data.githubRepoUrl is string && data.githubRepoUrl.size() <= 300))
+        && (!('apkCollabOpen' in data) || data.apkCollabOpen is bool)
+        && data.status in ['recruiting', 'active_14d', 'completed', 'archived']
+        && data.targetTesters is number && data.targetTesters >= 1 && data.targetTesters <= 100
+        && data.testersCount is number && data.testersCount >= 0
+        && data.qualityScore is number && data.qualityScore >= 0
+        && data.commentsCount is number && data.commentsCount >= 0
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidAppTester(data) {
+      return data.keys().hasAll(['userId', 'appId', 'appOwnerId', 'displayName', 'handle', 'status', 'daysCompleted', 'joinedAt', 'updatedAt'])
+        && data.keys().hasOnly(['userId', 'appId', 'appOwnerId', 'displayName', 'handle', 'groupName', 'status', 'daysCompleted', 'joinedAt', 'updatedAt'])
+        && isValidId(data.userId)
+        && isValidId(data.appId)
+        && isValidId(data.appOwnerId)
+        && data.displayName is string && data.displayName.size() >= 2 && data.displayName.size() <= 80
+        && data.handle is string && data.handle.size() >= 2 && data.handle.size() <= 40
+        && (!('groupName' in data) || (data.groupName is string && data.groupName.size() <= 80))
+        && data.status in ['pending', 'approved', 'active', 'completed']
+        && data.daysCompleted is number && data.daysCompleted >= 0 && data.daysCompleted <= 365
+        && data.joinedAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidAppReview(data) {
+      return data.keys().hasAll(['reviewerId', 'reviewerName', 'appId', 'rating', 'feedback', 'createdAt'])
+        && data.keys().hasOnly(['reviewerId', 'reviewerName', 'appId', 'rating', 'deviceInfo', 'feedback', 'bugReport', 'qualityPoints', 'createdAt'])
+        && isValidId(data.reviewerId)
+        && data.reviewerName is string && data.reviewerName.size() >= 2 && data.reviewerName.size() <= 80
+        && isValidId(data.appId)
+        && data.rating is number && data.rating >= 1 && data.rating <= 5
+        && (!('deviceInfo' in data) || (data.deviceInfo is string && data.deviceInfo.size() <= 100))
+        && data.feedback is string && data.feedback.size() >= 10 && data.feedback.size() <= 1500
+        && (!('bugReport' in data) || (data.bugReport is string && data.bugReport.size() <= 1000))
+        && (!('qualityPoints' in data) || (data.qualityPoints is number && data.qualityPoints >= 0 && data.qualityPoints <= 100))
+        && data.createdAt is timestamp;
+    }
+
+    function isValidAppComment(data) {
+      return data.keys().hasAll(['authorId', 'authorName', 'authorHandle', 'body', 'createdAt'])
+        && data.keys().hasOnly(['authorId', 'authorName', 'authorHandle', 'body', 'createdAt'])
+        && isValidId(data.authorId)
+        && data.authorName is string && data.authorName.size() >= 2 && data.authorName.size() <= 80
+        && data.authorHandle is string && data.authorHandle.size() >= 2 && data.authorHandle.size() <= 40
+        && data.body is string && data.body.size() >= 1 && data.body.size() <= 600
+        && data.createdAt is timestamp;
+    }
+
+    function isValidAppUpvote(data) {
+      return data.keys().hasAll(['userId', 'createdAt'])
+        && data.keys().hasOnly(['userId', 'createdAt'])
+        && isValidId(data.userId)
+        && data.createdAt is timestamp;
+    }
+
+    function isValidTesterGroup(data) {
+      return data.keys().hasAll(['ownerId', 'name', 'category', 'isPrivate', 'membersCount', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'name', 'description', 'category', 'isPrivate', 'membersCount', 'createdAt', 'updatedAt'])
+        && isValidId(data.ownerId)
+        && data.name is string && data.name.size() >= 2 && data.name.size() <= 80
+        && (!('description' in data) || (data.description is string && data.description.size() <= 400))
+        && data.category is string && data.category.size() >= 2 && data.category.size() <= 60
+        && data.isPrivate is bool
+        && data.membersCount is number && data.membersCount >= 1
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidGroupMember(data) {
+      return data.keys().hasAll(['userId', 'displayName', 'role', 'joinedAt'])
+        && data.keys().hasOnly(['userId', 'displayName', 'role', 'joinedAt'])
+        && isValidId(data.userId)
+        && data.displayName is string && data.displayName.size() >= 2 && data.displayName.size() <= 80
+        && data.role in ['owner', 'member']
+        && data.joinedAt is timestamp;
+    }
+
+    function isValidGroupMessage(data) {
+      return data.keys().hasAll(['senderId', 'senderName', 'body', 'createdAt'])
+        && data.keys().hasOnly(['senderId', 'senderName', 'body', 'createdAt'])
+        && isValidId(data.senderId)
+        && data.senderName is string && data.senderName.size() >= 2 && data.senderName.size() <= 80
+        && data.body is string && data.body.size() >= 1 && data.body.size() <= 1000
+        && data.createdAt is timestamp;
+    }
+
+    function isValidConversation(data) {
+      return data.keys().hasAll(['participantA', 'participantB', 'participantAName', 'participantBName', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['participantA', 'participantB', 'participantAName', 'participantBName', 'lastMessage', 'createdAt', 'updatedAt'])
+        && isValidId(data.participantA)
+        && isValidId(data.participantB)
+        && data.participantA != data.participantB
+        && data.participantAName is string && data.participantAName.size() >= 2 && data.participantAName.size() <= 80
+        && data.participantBName is string && data.participantBName.size() >= 2 && data.participantBName.size() <= 80
+        && (!('lastMessage' in data) || (data.lastMessage is string && data.lastMessage.size() <= 300))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidDirectMessage(data) {
+      return data.keys().hasAll(['senderId', 'participantA', 'participantB', 'body', 'createdAt'])
+        && data.keys().hasOnly(['senderId', 'participantA', 'participantB', 'body', 'createdAt'])
+        && isValidId(data.senderId)
+        && isValidId(data.participantA)
+        && isValidId(data.participantB)
+        && data.body is string && data.body.size() >= 1 && data.body.size() <= 1200
+        && data.createdAt is timestamp;
+    }
+
+    function isValidNotification(data) {
+      return data.keys().hasAll(['recipientId', 'type', 'title', 'message', 'read', 'createdAt'])
+        && data.keys().hasOnly(['recipientId', 'type', 'title', 'message', 'read', 'createdAt'])
+        && isValidId(data.recipientId)
+        && data.type in ['test_request', 'tester_approved', 'review_added', 'system_alert', 'milestone', 'collab_request', 'collab_accepted']
+        && data.title is string && data.title.size() >= 2 && data.title.size() <= 120
+        && data.message is string && data.message.size() >= 2 && data.message.size() <= 400
+        && data.read is bool
+        && data.createdAt is timestamp;
+    }
+
+    function isValidErrorLog(data) {
+      return data.keys().hasAll(['reporterId', 'severity', 'source', 'message', 'status', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['reporterId', 'appId', 'severity', 'source', 'message', 'status', 'createdAt', 'updatedAt'])
+        && isValidId(data.reporterId)
+        && (!('appId' in data) || (data.appId is string && data.appId.size() <= 128))
+        && data.severity in ['info', 'warning', 'critical']
+        && data.source is string && data.source.size() >= 2 && data.source.size() <= 100
+        && data.message is string && data.message.size() >= 2 && data.message.size() <= 1000
+        && data.status in ['open', 'resolved']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidCollabWorkspace(data) {
+      return data.keys().hasAll(['appId', 'appTitle', 'ownerId', 'ownerName', 'requesterId', 'requesterName', 'message', 'status', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['appId', 'appTitle', 'ownerId', 'ownerName', 'ownerGithubLogin', 'requesterId', 'requesterName', 'requesterGithubLogin', 'repoFullName', 'repoUrl', 'message', 'linkedWorkflows', 'sharedWorkspaceNotes', 'status', 'createdAt', 'updatedAt'])
+        && isValidId(data.appId)
+        && data.appTitle is string && data.appTitle.size() >= 2 && data.appTitle.size() <= 100
+        && isValidId(data.ownerId)
+        && data.ownerName is string && data.ownerName.size() >= 2 && data.ownerName.size() <= 80
+        && (!('ownerGithubLogin' in data) || (data.ownerGithubLogin is string && data.ownerGithubLogin.size() <= 40))
+        && isValidId(data.requesterId)
+        && data.ownerId != data.requesterId
+        && data.requesterName is string && data.requesterName.size() >= 2 && data.requesterName.size() <= 80
+        && (!('requesterGithubLogin' in data) || (data.requesterGithubLogin is string && data.requesterGithubLogin.size() <= 40))
+        && (!('repoFullName' in data) || (data.repoFullName is string && data.repoFullName.size() <= 140))
+        && (!('repoUrl' in data) || (data.repoUrl is string && data.repoUrl.size() <= 300))
+        && data.message is string && data.message.size() >= 5 && data.message.size() <= 800
+        && (!('linkedWorkflows' in data) || (data.linkedWorkflows is list && data.linkedWorkflows.size() <= 10 && (data.linkedWorkflows.size() == 0 || (data.linkedWorkflows[0] is string && data.linkedWorkflows[0].size() <= 120))))
+        && (!('sharedWorkspaceNotes' in data) || (data.sharedWorkspaceNotes is string && data.sharedWorkspaceNotes.size() <= 2000))
+        && data.status in ['pending', 'accepted', 'declined', 'archived']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidCollabTask(data) {
+      return data.keys().hasAll(['ownerId', 'requesterId', 'authorId', 'authorName', 'title', 'status', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'requesterId', 'authorId', 'authorName', 'title', 'workflowName', 'status', 'createdAt', 'updatedAt'])
+        && isValidId(data.ownerId)
+        && isValidId(data.requesterId)
+        && isValidId(data.authorId)
+        && data.authorName is string && data.authorName.size() >= 2 && data.authorName.size() <= 80
+        && data.title is string && data.title.size() >= 2 && data.title.size() <= 160
+        && (!('workflowName' in data) || (data.workflowName is string && data.workflowName.size() <= 120))
+        && data.status in ['todo', 'in_progress', 'done']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidCirclePost(data) {
+      return data.keys().hasAll(['authorId', 'authorName', 'authorHandle', 'body', 'hashtags', 'status', 'areUpCount', 'areDownCount', 'commentsCount', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['authorId', 'authorName', 'authorHandle', 'authorPhotoURL', 'body', 'hashtags', 'imageUrl', 'linkUrl', 'linkedAppId', 'linkedAppTitle', 'linkedAppPackage', 'status', 'areUpCount', 'areDownCount', 'commentsCount', 'createdAt', 'updatedAt'])
+        && isValidId(data.authorId)
+        && data.authorName is string && data.authorName.size() >= 2 && data.authorName.size() <= 80
+        && data.authorHandle is string && data.authorHandle.size() >= 2 && data.authorHandle.size() <= 40
+        && (!('authorPhotoURL' in data) || (data.authorPhotoURL is string && data.authorPhotoURL.size() <= 500))
+        && data.body is string && data.body.size() >= 1 && data.body.size() <= 1000
+        && data.hashtags is list && data.hashtags.size() <= 10 && (data.hashtags.size() == 0 || (data.hashtags[0] is string && data.hashtags[0].size() <= 40))
+        && (!('imageUrl' in data) || (data.imageUrl is string && data.imageUrl.size() <= 500))
+        && (!('linkUrl' in data) || (data.linkUrl is string && data.linkUrl.size() <= 400))
+        && (!('linkedAppId' in data) || (data.linkedAppId is string && data.linkedAppId.size() <= 128))
+        && (!('linkedAppTitle' in data) || (data.linkedAppTitle is string && data.linkedAppTitle.size() <= 100))
+        && (!('linkedAppPackage' in data) || (data.linkedAppPackage is string && data.linkedAppPackage.size() <= 150))
+        && data.status in ['published', 'archived']
+        && data.areUpCount is number && data.areUpCount >= 0
+        && data.areDownCount is number && data.areDownCount >= 0
+        && data.commentsCount is number && data.commentsCount >= 0
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidCircleVote(data) {
+      return data.keys().hasAll(['userId', 'vote', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['userId', 'vote', 'createdAt', 'updatedAt'])
+        && isValidId(data.userId)
+        && data.vote in ['up', 'down']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidCircleComment(data) {
+      return data.keys().hasAll(['circleId', 'authorId', 'authorName', 'authorHandle', 'body', 'createdAt'])
+        && data.keys().hasOnly(['circleId', 'authorId', 'authorName', 'authorHandle', 'body', 'createdAt'])
+        && isValidId(data.circleId)
+        && isValidId(data.authorId)
+        && data.authorName is string && data.authorName.size() >= 2 && data.authorName.size() <= 80
+        && data.authorHandle is string && data.authorHandle.size() >= 2 && data.authorHandle.size() <= 40
+        && data.body is string && data.body.size() >= 1 && data.body.size() <= 600
+        && data.createdAt is timestamp;
+    }
+
+    // --- Collection Rules ---
+
+    // Admins Registry
+    match /admins/{adminId} {
+      allow get: if isValidId(adminId) && (isOwner(adminId) || isAdmin());
+      allow list: if isAdmin();
+      allow create, update, delete: if isValidId(adminId) && isAdmin();
+    }
+
+    // Public Developer & Tester Profiles (NO PII)
+    match /usersPublic/{userId} {
+      allow get: if isValidId(userId) && existing().uid == userId;
+      allow list: if existing().role in ['tester', 'developer', 'moderator', 'admin'];
+      allow create: if isValidId(userId)
+        && isOwner(userId)
+        && isValidUserPublic(incoming())
+        && incoming().uid == userId
+        && incoming().role in ['tester', 'developer']
+        && incoming().xp == 0
+        && (!('qualityPoints' in incoming()) || incoming().qualityPoints == 0)
+        && (!('feedbackQualityAvg' in incoming()) || incoming().feedbackQualityAvg == 0)
+        && incoming().testsCompleted == 0
+        && incoming().reviewsWritten == 0
+        && incoming().appsSubmitted == 0
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(userId)
+        && isValidUserPublic(incoming())
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin() || (
+            isOwner(userId)
+            && incoming().role == existing().role
+            && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'handle', 'photoURL', 'bio', 'developerConsoleId', 'playDeveloperUrl', 'deviceModel', 'androidVersion', 'interests', 'githubLogin', 'githubProfileUrl', 'xp', 'qualityPoints', 'feedbackQualityAvg', 'testsCompleted', 'reviewsWritten', 'appsSubmitted', 'updatedAt'])
+          )
+        );
+      allow delete: if isValidId(userId) && isAdmin();
+    }
+
+    // Private PII Profiles
+    match /usersPrivate/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isValidId(userId)
+        && isOwner(userId)
+        && isValidUserPrivate(incoming())
+        && incoming().uid == userId
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(userId)
+        && isValidUserPrivate(incoming())
+        && incoming().uid == existing().uid
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin() || (
+            isOwner(userId)
+            && incoming().diff(existing()).affectedKeys().hasOnly(['email', 'emailNotifications', 'dsgvoConsentAt', 'updatedAt'])
+          )
+        );
+      allow delete: if isValidId(userId) && (isOwner(userId) || isAdmin());
+    }
+
+    // Modular RBAC Roles
+    match /rbacRoles/{roleId} {
+      allow get: if isValidId(roleId) && isVerifiedUser();
+      allow list: if isVerifiedUser() && existing().roleId in ['tester', 'developer', 'moderator', 'admin'];
+      allow create, update: if isValidId(roleId)
+        && isAdmin()
+        && isValidRbacRole(incoming())
+        && incoming().updatedBy == request.auth.uid
+        && incoming().updatedAt == request.time;
+      allow delete: if isValidId(roleId) && isAdmin();
+    }
+
+    // Apps Catalog & Closed Testing Campaigns
+    match /apps/{appId} {
+      allow get: if isValidId(appId) && existing().status in ['recruiting', 'active_14d', 'completed', 'archived'];
+      allow list: if existing().status in ['recruiting', 'active_14d', 'completed'];
+      allow create: if isValidId(appId)
+        && isVerifiedUser()
+        && isValidIndieApp(incoming())
+        && incoming().ownerId == request.auth.uid
+        && incoming().status == 'recruiting'
+        && incoming().testersCount == 0
+        && incoming().qualityScore == 0
+        && incoming().commentsCount == 0
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(appId)
+        && isVerifiedUser()
+        && isValidIndieApp(incoming())
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin() || (
+            // Owner update (locked once status == 'completed')
+            existing().ownerId == request.auth.uid
+            && existing().status != 'completed'
+            && incoming().diff(existing()).affectedKeys().hasOnly(['title', 'description', 'testingFocus', 'videoUrl', 'playOptInUrl', 'githubRepoFullName', 'githubRepoUrl', 'apkCollabOpen', 'status', 'testersCount', 'updatedAt'])
+          ) || (
+            // Bounded community engagement step (+/-1)
+            incoming().diff(existing()).affectedKeys().hasOnly(['testersCount', 'qualityScore', 'commentsCount', 'updatedAt'])
+            && incoming().testersCount >= existing().testersCount - 1 && incoming().testersCount <= existing().testersCount + 1
+            && incoming().qualityScore >= existing().qualityScore - 1 && incoming().qualityScore <= existing().qualityScore + 1
+            && incoming().commentsCount >= existing().commentsCount && incoming().commentsCount <= existing().commentsCount + 1
+          )
+        );
+      allow delete: if isValidId(appId) && (isAdmin() || (isVerifiedUser() && existing().ownerId == request.auth.uid));
+
+      // Subcollection: Registered Testers
+      match /testers/{testerId} {
+        allow get: if isValidId(testerId) && isVerifiedUser();
+        allow list: if isVerifiedUser() && existing().appId == appId;
+        allow create: if isValidId(testerId)
+          && isVerifiedUser()
+          && exists(/databases/$(database)/documents/apps/$(appId))
+          && isValidAppTester(incoming())
+          && incoming().appId == appId
+          && (
+            (incoming().userId == request.auth.uid && testerId == request.auth.uid && incoming().status == 'pending') ||
+            (get(/databases/$(database)/documents/apps/$(appId)).data.ownerId == request.auth.uid && incoming().appOwnerId == request.auth.uid) ||
+            isAdmin()
+          )
+          && incoming().daysCompleted == 0
+          && incoming().joinedAt == request.time
+          && incoming().updatedAt == request.time;
+        allow update: if isValidId(testerId)
+          && isVerifiedUser()
+          && isValidAppTester(incoming())
+          && incoming().userId == existing().userId
+          && incoming().appId == existing().appId
+          && incoming().appOwnerId == existing().appOwnerId
+          && incoming().joinedAt == existing().joinedAt
+          && incoming().updatedAt == request.time
+          && (
+            isAdmin() || (
+              get(/databases/$(database)/documents/apps/$(appId)).data.ownerId == request.auth.uid
+              && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'groupName', 'daysCompleted', 'updatedAt'])
+            ) || (
+              existing().userId == request.auth.uid
+              && existing().status in ['approved', 'active']
+              && incoming().diff(existing()).affectedKeys().hasOnly(['daysCompleted', 'status', 'updatedAt'])
+            )
+          );
+        allow delete: if isValidId(testerId) && (isAdmin() || isOwner(testerId) || get(/databases/$(database)/documents/apps/$(appId)).data.ownerId == request.auth.uid);
+      }
+
+      // Subcollection: Approved Tester Reviews (Master Gate)
+      match /reviews/{reviewId} {
+        allow get: if isValidId(reviewId);
+        allow list: if existing().appId == appId;
+        allow create: if isValidId(reviewId)
+          && isVerifiedUser()
+          && isValidAppReview(incoming())
+          && incoming().reviewerId == request.auth.uid
+          && incoming().appId == appId
+          && incoming().createdAt == request.time
+          && exists(/databases/$(database)/documents/apps/$(appId)/testers/$(request.auth.uid))
+          && get(/databases/$(database)/documents/apps/$(appId)/testers/$(request.auth.uid)).data.status in ['approved', 'active', 'completed'];
+        allow update: if false;
+        allow delete: if isValidId(reviewId) && (isAdmin() || (isVerifiedUser() && existing().reviewerId == request.auth.uid));
+      }
+
+      // Subcollection: Comments
+      match /comments/{commentId} {
+        allow get: if isValidId(commentId);
+        allow list: if isVerifiedUser() || exists(/databases/$(database)/documents/apps/$(appId));
+        allow create: if isValidId(commentId)
+          && isVerifiedUser()
+          && exists(/databases/$(database)/documents/apps/$(appId))
+          && isValidAppComment(incoming())
+          && incoming().authorId == request.auth.uid
+          && incoming().createdAt == request.time;
+        allow update: if false;
+        allow delete: if isValidId(commentId) && (isAdmin() || (isVerifiedUser() && existing().authorId == request.auth.uid));
+      }
+
+      // Subcollection: Quality Upvotes
+      match /upvotes/{userId} {
+        allow get: if isValidId(userId) && isVerifiedUser();
+        allow list: if isVerifiedUser();
+        allow create: if isValidId(userId)
+          && isOwner(userId)
+          && exists(/databases/$(database)/documents/apps/$(appId))
+          && isValidAppUpvote(incoming())
+          && incoming().userId == userId
+          && incoming().createdAt == request.time;
+        allow update: if false;
+        allow delete: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      }
+    }
+
+    // Tester Groups (Public & Private)
+    match /groups/{groupId} {
+      allow get: if isValidId(groupId) && (
+        existing().isPrivate == false ||
+        (isVerifiedUser() && (existing().ownerId == request.auth.uid || exists(/databases/$(database)/documents/groups/$(groupId)/members/$(request.auth.uid)))) ||
+        isAdmin()
+      );
+      allow list: if existing().isPrivate == false || (isVerifiedUser() && existing().ownerId == request.auth.uid) || isAdmin();
+      allow create: if isValidId(groupId)
+        && isVerifiedUser()
+        && isValidTesterGroup(incoming())
+        && incoming().ownerId == request.auth.uid
+        && incoming().membersCount == 1
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(groupId)
+        && isVerifiedUser()
+        && isValidTesterGroup(incoming())
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin() || (
+            existing().ownerId == request.auth.uid
+            && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'description', 'isPrivate', 'membersCount', 'updatedAt'])
+          ) || (
+            existing().isPrivate == false
+            && incoming().diff(existing()).affectedKeys().hasOnly(['membersCount', 'updatedAt'])
+            && incoming().membersCount >= existing().membersCount - 1
+            && incoming().membersCount <= existing().membersCount + 1
+          )
+        );
+      allow delete: if isValidId(groupId) && (isAdmin() || (isVerifiedUser() && existing().ownerId == request.auth.uid));
+
+      match /members/{memberId} {
+        allow get: if isValidId(memberId) && isVerifiedUser();
+        allow list: if isVerifiedUser();
+        allow create: if isValidId(memberId)
+          && isVerifiedUser()
+          && exists(/databases/$(database)/documents/groups/$(groupId))
+          && isValidGroupMember(incoming())
+          && incoming().userId == memberId
+          && incoming().joinedAt == request.time
+          && (
+            (memberId == request.auth.uid && get(/databases/$(database)/documents/groups/$(groupId)).data.isPrivate == false) ||
+            get(/databases/$(database)/documents/groups/$(groupId)).data.ownerId == request.auth.uid ||
+            isAdmin()
+          );
+        allow update: if false;
+        allow delete: if isValidId(memberId) && (isAdmin() || isOwner(memberId) || get(/databases/$(database)/documents/groups/$(groupId)).data.ownerId == request.auth.uid);
+      }
+
+      match /messages/{messageId} {
+        allow get: if isValidId(messageId) && isVerifiedUser() && (isAdmin() || exists(/databases/$(database)/documents/groups/$(groupId)/members/$(request.auth.uid)));
+        allow list: if isVerifiedUser() && (isAdmin() || exists(/databases/$(database)/documents/groups/$(groupId)/members/$(request.auth.uid)));
+        allow create: if isValidId(messageId)
+          && isVerifiedUser()
+          && exists(/databases/$(database)/documents/groups/$(groupId)/members/$(request.auth.uid))
+          && isValidGroupMessage(incoming())
+          && incoming().senderId == request.auth.uid
+          && incoming().createdAt == request.time;
+        allow update: if false;
+        allow delete: if isValidId(messageId) && (isAdmin() || (isVerifiedUser() && existing().senderId == request.auth.uid));
+      }
+    }
+
+    // 1:1 Direct Conversations
+    match /conversations/{convId} {
+      allow get: if isValidId(convId) && isVerifiedUser() && (existing().participantA == request.auth.uid || existing().participantB == request.auth.uid || isAdmin());
+      allow list: if isVerifiedUser() && (existing().participantA == request.auth.uid || existing().participantB == request.auth.uid || isAdmin());
+      allow create: if isValidId(convId)
+        && isVerifiedUser()
+        && isValidConversation(incoming())
+        && (incoming().participantA == request.auth.uid || incoming().participantB == request.auth.uid)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(convId)
+        && isVerifiedUser()
+        && isValidConversation(incoming())
+        && (existing().participantA == request.auth.uid || existing().participantB == request.auth.uid || isAdmin())
+        && incoming().participantA == existing().participantA
+        && incoming().participantB == existing().participantB
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['lastMessage', 'updatedAt']);
+      allow delete: if isValidId(convId) && isAdmin();
+
+      match /messages/{messageId} {
+        allow get: if isValidId(messageId) && isVerifiedUser() && (
+          existing().participantA == request.auth.uid ||
+          existing().participantB == request.auth.uid ||
+          isAdmin()
+        );
+        allow list: if isVerifiedUser() && (
+          existing().participantA == request.auth.uid ||
+          existing().participantB == request.auth.uid ||
+          isAdmin()
+        );
+        allow create: if isValidId(messageId)
+          && isVerifiedUser()
+          && isValidDirectMessage(incoming())
+          && incoming().senderId == request.auth.uid
+          && (incoming().participantA == request.auth.uid || incoming().participantB == request.auth.uid)
+          && get(/databases/$(database)/documents/conversations/$(convId)).data.participantA == incoming().participantA
+          && get(/databases/$(database)/documents/conversations/$(convId)).data.participantB == incoming().participantB
+          && incoming().createdAt == request.time;
+        allow update: if false;
+        allow delete: if isValidId(messageId) && isAdmin();
+      }
+    }
+
+    // Real-time Notifications
+    match /notifications/{notifId} {
+      allow get: if isValidId(notifId) && isVerifiedUser() && (existing().recipientId == request.auth.uid || isAdmin());
+      allow list: if isVerifiedUser() && (existing().recipientId == request.auth.uid || isAdmin());
+      allow create: if isValidId(notifId)
+        && isVerifiedUser()
+        && isValidNotification(incoming())
+        && incoming().read == false
+        && incoming().createdAt == request.time;
+      allow update: if isValidId(notifId)
+        && isVerifiedUser()
+        && isValidNotification(incoming())
+        && (existing().recipientId == request.auth.uid || isAdmin())
+        && incoming().recipientId == existing().recipientId
+        && incoming().type == existing().type
+        && incoming().title == existing().title
+        && incoming().message == existing().message
+        && incoming().createdAt == existing().createdAt
+        && incoming().diff(existing()).affectedKeys().hasOnly(['read']);
+      allow delete: if isValidId(notifId) && (isAdmin() || (isVerifiedUser() && existing().recipientId == request.auth.uid));
+    }
+
+    // Error Logs & Bug Analytics
+    match /errorLogs/{logId} {
+      allow get: if isValidId(logId) && isVerifiedUser() && (existing().reporterId == request.auth.uid || isAdmin());
+      allow list: if isVerifiedUser() && (existing().reporterId == request.auth.uid || isAdmin());
+      allow create: if isValidId(logId)
+        && isVerifiedUser()
+        && isValidErrorLog(incoming())
+        && incoming().reporterId == request.auth.uid
+        && incoming().status == 'open'
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(logId)
+        && isAdmin()
+        && isValidErrorLog(incoming())
+        && incoming().reporterId == existing().reporterId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']);
+      allow delete: if isValidId(logId) && isAdmin();
+    }
+
+    // APK Collaboration & Linked GitHub Actions Workspaces
+    match /collabWorkspaces/{collabId} {
+      allow get: if isValidId(collabId) && isVerifiedUser() && (
+        existing().ownerId == request.auth.uid ||
+        existing().requesterId == request.auth.uid ||
+        isAdmin()
+      );
+      allow list: if isVerifiedUser() && (
+        existing().ownerId == request.auth.uid ||
+        existing().requesterId == request.auth.uid ||
+        isAdmin()
+      );
+      allow create: if isValidId(collabId)
+        && isVerifiedUser()
+        && isValidCollabWorkspace(incoming())
+        && incoming().requesterId == request.auth.uid
+        && incoming().status == 'pending'
+        && exists(/databases/$(database)/documents/apps/$(incoming().appId))
+        && get(/databases/$(database)/documents/apps/$(incoming().appId)).data.ownerId == incoming().ownerId
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(collabId)
+        && isVerifiedUser()
+        && isValidCollabWorkspace(incoming())
+        && incoming().appId == existing().appId
+        && incoming().ownerId == existing().ownerId
+        && incoming().requesterId == existing().requesterId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin() || (
+            existing().status in ['pending', 'accepted'] && (
+              (
+                existing().ownerId == request.auth.uid
+                && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'ownerGithubLogin', 'repoFullName', 'repoUrl', 'linkedWorkflows', 'sharedWorkspaceNotes', 'updatedAt'])
+              ) || (
+                existing().requesterId == request.auth.uid
+                && existing().status == 'accepted'
+                && incoming().status == 'accepted'
+                && incoming().diff(existing()).affectedKeys().hasOnly(['requesterGithubLogin', 'linkedWorkflows', 'sharedWorkspaceNotes', 'updatedAt'])
+              )
+            )
+          )
+        );
+      allow delete: if isValidId(collabId) && (
+        isAdmin() ||
+        (isVerifiedUser() && existing().requesterId == request.auth.uid && existing().status == 'pending')
+      );
+
+      match /tasks/{taskId} {
+        allow get: if isValidId(taskId) && isVerifiedUser() && (
+          existing().ownerId == request.auth.uid ||
+          existing().requesterId == request.auth.uid ||
+          isAdmin()
+        );
+        allow list: if isVerifiedUser() && (
+          existing().ownerId == request.auth.uid ||
+          existing().requesterId == request.auth.uid ||
+          isAdmin()
+        );
+        allow create: if isValidId(taskId)
+          && isVerifiedUser()
+          && isValidCollabTask(incoming())
+          && incoming().authorId == request.auth.uid
+          && exists(/databases/$(database)/documents/collabWorkspaces/$(collabId))
+          && get(/databases/$(database)/documents/collabWorkspaces/$(collabId)).data.status == 'accepted'
+          && get(/databases/$(database)/documents/collabWorkspaces/$(collabId)).data.ownerId == incoming().ownerId
+          && get(/databases/$(database)/documents/collabWorkspaces/$(collabId)).data.requesterId == incoming().requesterId
+          && (incoming().ownerId == request.auth.uid || incoming().requesterId == request.auth.uid)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+        allow update: if isValidId(taskId)
+          && isVerifiedUser()
+          && isValidCollabTask(incoming())
+          && incoming().ownerId == existing().ownerId
+          && incoming().requesterId == existing().requesterId
+          && incoming().authorId == existing().authorId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && (isAdmin() || existing().ownerId == request.auth.uid || existing().requesterId == request.auth.uid)
+          && incoming().diff(existing()).affectedKeys().hasOnly(['title', 'workflowName', 'status', 'updatedAt']);
+        allow delete: if isValidId(taskId) && (
+          isAdmin() ||
+          (isVerifiedUser() && (existing().authorId == request.auth.uid || existing().ownerId == request.auth.uid))
+        );
+      }
+    }
+
+    // Community Circles Feed, ARE-UP / ARE-Down Votes & Comments
+    match /circles/{circleId} {
+      allow get: if isValidId(circleId) && existing().status in ['published', 'archived'];
+      allow list: if existing().status == 'published';
+      allow create: if isValidId(circleId)
+        && isVerifiedUser()
+        && isValidCirclePost(incoming())
+        && incoming().authorId == request.auth.uid
+        && incoming().status == 'published'
+        && incoming().areUpCount == 0
+        && incoming().areDownCount == 0
+        && incoming().commentsCount == 0
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(circleId)
+        && isVerifiedUser()
+        && isValidCirclePost(incoming())
+        && incoming().authorId == existing().authorId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin() || (
+            existing().authorId == request.auth.uid
+            && existing().status != 'archived'
+            && incoming().diff(existing()).affectedKeys().hasOnly(['body', 'hashtags', 'imageUrl', 'linkUrl', 'linkedAppId', 'linkedAppTitle', 'linkedAppPackage', 'status', 'updatedAt'])
+          ) || (
+            incoming().diff(existing()).affectedKeys().hasOnly(['areUpCount', 'areDownCount', 'commentsCount', 'updatedAt'])
+            && incoming().areUpCount >= existing().areUpCount - 1 && incoming().areUpCount <= existing().areUpCount + 1
+            && incoming().areDownCount >= existing().areDownCount - 1 && incoming().areDownCount <= existing().areDownCount + 1
+            && incoming().commentsCount >= existing().commentsCount && incoming().commentsCount <= existing().commentsCount + 1
+          )
+        );
+      allow delete: if isValidId(circleId) && (isAdmin() || (isVerifiedUser() && existing().authorId == request.auth.uid));
+
+      match /votes/{userId} {
+        allow get: if isValidId(userId) && isVerifiedUser();
+        allow list: if isVerifiedUser() && existing().userId == request.auth.uid;
+        allow create: if isValidId(userId)
+          && isOwner(userId)
+          && exists(/databases/$(database)/documents/circles/$(circleId))
+          && isValidCircleVote(incoming())
+          && incoming().userId == userId
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+        allow update: if isValidId(userId)
+          && isOwner(userId)
+          && isValidCircleVote(incoming())
+          && incoming().userId == existing().userId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['vote', 'updatedAt']);
+        allow delete: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      }
+
+      match /comments/{commentId} {
+        allow get: if isValidId(commentId);
+        allow list: if existing().circleId == circleId;
+        allow create: if isValidId(commentId)
+          && isVerifiedUser()
+          && exists(/databases/$(database)/documents/circles/$(circleId))
+          && isValidCircleComment(incoming())
+          && incoming().circleId == circleId
+          && incoming().authorId == request.auth.uid
+          && incoming().createdAt == request.time;
+        allow update: if false;
+        allow delete: if isValidId(commentId) && (isAdmin() || (isVerifiedUser() && existing().authorId == request.auth.uid));
+      }
+    }
+  }
+}

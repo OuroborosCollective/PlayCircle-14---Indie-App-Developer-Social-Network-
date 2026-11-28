@@ -1,0 +1,415 @@
+{
+  "entities": {
+    "UserPublicProfile": {
+      "title": "UserPublicProfile",
+      "description": "Public social developer and tester profile without PII.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "displayName": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "handle": { "type": "string", "minLength": 2, "maxLength": 40, "pattern": "^[a-zA-Z0-9_\\.]+$" },
+        "photoURL": { "type": "string", "maxLength": 500 },
+        "bio": { "type": "string", "maxLength": 400 },
+        "developerConsoleId": { "type": "string", "maxLength": 120 },
+        "playDeveloperUrl": { "type": "string", "maxLength": 300 },
+        "deviceModel": { "type": "string", "maxLength": 80 },
+        "androidVersion": { "type": "string", "maxLength": 30 },
+        "interests": { "type": "array", "description": "Up to 10 Play Store categories" },
+        "role": { "type": "string", "enum": ["tester", "developer", "moderator", "admin"] },
+        "xp": { "type": "number" },
+        "qualityPoints": { "type": "number" },
+        "feedbackQualityAvg": { "type": "number" },
+        "githubLogin": { "type": "string", "maxLength": 40 },
+        "githubProfileUrl": { "type": "string", "maxLength": 200 },
+        "testsCompleted": { "type": "number" },
+        "reviewsWritten": { "type": "number" },
+        "appsSubmitted": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "displayName", "handle", "role", "xp", "testsCompleted", "reviewsWritten", "appsSubmitted", "createdAt", "updatedAt"]
+    },
+    "UserPrivateInfo": {
+      "title": "UserPrivateInfo",
+      "description": "PII-isolated user contact and notification settings.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "email": { "type": "string", "format": "email", "maxLength": 254 },
+        "emailNotifications": { "type": "boolean" },
+        "dsgvoConsentAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email", "emailNotifications", "updatedAt"]
+    },
+    "RbacRoleConfig": {
+      "title": "RbacRoleConfig",
+      "description": "Modular role-based access control permissions matrix.",
+      "type": "object",
+      "properties": {
+        "roleId": { "type": "string", "enum": ["tester", "developer", "moderator", "admin"] },
+        "label": { "type": "string", "minLength": 2, "maxLength": 60 },
+        "permissions": { "type": "array", "description": "Bounded capability strings" },
+        "updatedBy": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["roleId", "label", "permissions", "updatedBy", "updatedAt"]
+    },
+    "IndieApp": {
+      "title": "IndieApp",
+      "description": "Google Play closed-test app submission.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerName": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "ownerHandle": { "type": "string", "minLength": 2, "maxLength": 40 },
+        "title": { "type": "string", "minLength": 2, "maxLength": 100 },
+        "packageName": { "type": "string", "minLength": 3, "maxLength": 150, "pattern": "^[a-zA-Z][a-zA-Z0-9_]*(\\.[a-zA-Z0-9_]+)+$" },
+        "category": { "type": "string", "minLength": 2, "maxLength": 60 },
+        "playOptInUrl": { "type": "string", "minLength": 10, "maxLength": 400 },
+        "description": { "type": "string", "minLength": 10, "maxLength": 2000 },
+        "testingFocus": { "type": "string", "maxLength": 500 },
+        "videoUrl": { "type": "string", "maxLength": 500 },
+        "githubRepoFullName": { "type": "string", "maxLength": 140 },
+        "githubRepoUrl": { "type": "string", "maxLength": 300 },
+        "apkCollabOpen": { "type": "boolean" },
+        "status": { "type": "string", "enum": ["recruiting", "active_14d", "completed", "archived"] },
+        "targetTesters": { "type": "number" },
+        "testersCount": { "type": "number" },
+        "qualityScore": { "type": "number" },
+        "commentsCount": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "ownerName", "ownerHandle", "title", "packageName", "category", "playOptInUrl", "description", "status", "targetTesters", "testersCount", "qualityScore", "commentsCount", "createdAt", "updatedAt"]
+    },
+    "AppTester": {
+      "title": "AppTester",
+      "description": "Registered tester membership for a closed test campaign.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "appId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "appOwnerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "displayName": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "handle": { "type": "string", "minLength": 2, "maxLength": 40 },
+        "groupName": { "type": "string", "maxLength": 80 },
+        "status": { "type": "string", "enum": ["pending", "approved", "active", "completed"] },
+        "daysCompleted": { "type": "number" },
+        "joinedAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "appId", "appOwnerId", "displayName", "handle", "status", "daysCompleted", "joinedAt", "updatedAt"]
+    },
+    "AppReview": {
+      "title": "AppReview",
+      "description": "Constructive review submitted by an approved tester.",
+      "type": "object",
+      "properties": {
+        "reviewerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "reviewerName": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "appId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "rating": { "type": "number" },
+        "deviceInfo": { "type": "string", "maxLength": 100 },
+        "feedback": { "type": "string", "minLength": 10, "maxLength": 1500 },
+        "bugReport": { "type": "string", "maxLength": 1000 },
+        "qualityPoints": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["reviewerId", "reviewerName", "appId", "rating", "feedback", "createdAt"]
+    },
+    "AppComment": {
+      "title": "AppComment",
+      "description": "Community comment on an app post.",
+      "type": "object",
+      "properties": {
+        "authorId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "authorName": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "authorHandle": { "type": "string", "minLength": 2, "maxLength": 40 },
+        "body": { "type": "string", "minLength": 1, "maxLength": 600 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["authorId", "authorName", "authorHandle", "body", "createdAt"]
+    },
+    "AppUpvote": {
+      "title": "AppUpvote",
+      "description": "Quality upvote on an app post.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "createdAt"]
+    },
+    "TesterGroup": {
+      "title": "TesterGroup",
+      "description": "Private or cohort testing group.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "description": { "type": "string", "maxLength": 400 },
+        "category": { "type": "string", "maxLength": 60 },
+        "isPrivate": { "type": "boolean" },
+        "membersCount": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "name", "category", "isPrivate", "membersCount", "createdAt", "updatedAt"]
+    },
+    "GroupMember": {
+      "title": "GroupMember",
+      "description": "Member of a tester group.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "displayName": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "role": { "type": "string", "enum": ["owner", "member"] },
+        "joinedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "displayName", "role", "joinedAt"]
+    },
+    "GroupMessage": {
+      "title": "GroupMessage",
+      "description": "Message inside a tester group.",
+      "type": "object",
+      "properties": {
+        "senderId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "senderName": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "body": { "type": "string", "minLength": 1, "maxLength": 1000 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["senderId", "senderName", "body", "createdAt"]
+    },
+    "Conversation": {
+      "title": "Conversation",
+      "description": "Direct message thread between two users.",
+      "type": "object",
+      "properties": {
+        "participantA": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "participantB": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "participantAName": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "participantBName": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "lastMessage": { "type": "string", "maxLength": 300 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["participantA", "participantB", "participantAName", "participantBName", "createdAt", "updatedAt"]
+    },
+    "DirectMessage": {
+      "title": "DirectMessage",
+      "description": "Private chat message between developer and tester.",
+      "type": "object",
+      "properties": {
+        "senderId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "body": { "type": "string", "minLength": 1, "maxLength": 1200 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["senderId", "body", "createdAt"]
+    },
+    "Notification": {
+      "title": "Notification",
+      "description": "Real-time user or system notification.",
+      "type": "object",
+      "properties": {
+        "recipientId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "type": { "type": "string", "enum": ["test_request", "tester_approved", "review_added", "system_alert", "milestone", "collab_request", "collab_accepted"] },
+        "title": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "message": { "type": "string", "minLength": 2, "maxLength": 400 },
+        "read": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["recipientId", "type", "title", "message", "read", "createdAt"]
+    },
+    "ErrorLog": {
+      "title": "ErrorLog",
+      "description": "Captured application or tester bug/error event.",
+      "type": "object",
+      "properties": {
+        "reporterId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "appId": { "type": "string", "maxLength": 128 },
+        "severity": { "type": "string", "enum": ["info", "warning", "critical"] },
+        "source": { "type": "string", "minLength": 2, "maxLength": 100 },
+        "message": { "type": "string", "minLength": 2, "maxLength": 1000 },
+        "status": { "type": "string", "enum": ["open", "resolved"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["reporterId", "severity", "source", "message", "status", "createdAt", "updatedAt"]
+    },
+    "CollabWorkspace": {
+      "title": "CollabWorkspace",
+      "description": "Shared APK development collaboration request and GitHub Actions workspace.",
+      "type": "object",
+      "properties": {
+        "appId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "appTitle": { "type": "string", "minLength": 2, "maxLength": 100 },
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerName": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "ownerGithubLogin": { "type": "string", "maxLength": 40 },
+        "requesterId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "requesterName": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "requesterGithubLogin": { "type": "string", "maxLength": 40 },
+        "repoFullName": { "type": "string", "maxLength": 140 },
+        "repoUrl": { "type": "string", "maxLength": 300 },
+        "message": { "type": "string", "minLength": 5, "maxLength": 800 },
+        "linkedWorkflows": { "type": "array", "description": "Up to 10 linked GitHub Actions workflows" },
+        "sharedWorkspaceNotes": { "type": "string", "maxLength": 2000 },
+        "status": { "type": "string", "enum": ["pending", "accepted", "declined", "archived"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["appId", "appTitle", "ownerId", "ownerName", "requesterId", "requesterName", "message", "status", "createdAt", "updatedAt"]
+    },
+    "CollabTask": {
+      "title": "CollabTask",
+      "description": "Shared APK development task or build note inside an accepted workspace.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "requesterId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "authorId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "authorName": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "title": { "type": "string", "minLength": 2, "maxLength": 160 },
+        "workflowName": { "type": "string", "maxLength": 120 },
+        "status": { "type": "string", "enum": ["todo", "in_progress", "done"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "requesterId", "authorId", "authorName", "title", "status", "createdAt", "updatedAt"]
+    },
+    "CirclePost": {
+      "title": "CirclePost",
+      "description": "Twitter-like Circle social post with optional hashtags, image, link, and linked app.",
+      "type": "object",
+      "properties": {
+        "authorId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "authorName": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "authorHandle": { "type": "string", "minLength": 2, "maxLength": 40 },
+        "authorPhotoURL": { "type": "string", "maxLength": 500 },
+        "body": { "type": "string", "minLength": 1, "maxLength": 1000 },
+        "hashtags": { "type": "array", "description": "Up to 10 normalized hashtags" },
+        "imageUrl": { "type": "string", "maxLength": 500 },
+        "linkUrl": { "type": "string", "maxLength": 400 },
+        "linkedAppId": { "type": "string", "maxLength": 128 },
+        "linkedAppTitle": { "type": "string", "maxLength": 100 },
+        "linkedAppPackage": { "type": "string", "maxLength": 150 },
+        "status": { "type": "string", "enum": ["published", "archived"] },
+        "areUpCount": { "type": "number" },
+        "areDownCount": { "type": "number" },
+        "commentsCount": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["authorId", "authorName", "authorHandle", "body", "hashtags", "status", "areUpCount", "areDownCount", "commentsCount", "createdAt", "updatedAt"]
+    },
+    "CircleVote": {
+      "title": "CircleVote",
+      "description": "ARE-UP or ARE-Down vote on a Circle post.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "vote": { "type": "string", "enum": ["up", "down"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "vote", "createdAt", "updatedAt"]
+    },
+    "CircleComment": {
+      "title": "CircleComment",
+      "description": "Comment on a Circle post.",
+      "type": "object",
+      "properties": {
+        "circleId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "authorId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "authorName": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "authorHandle": { "type": "string", "minLength": 2, "maxLength": 40 },
+        "body": { "type": "string", "minLength": 1, "maxLength": 600 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["circleId", "authorId", "authorName", "authorHandle", "body", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/usersPublic/{userId}": {
+      "schema": { "$ref": "#/entities/UserPublicProfile" },
+      "description": "Public developer and tester profile cards (no PII)."
+    },
+    "/usersPrivate/{userId}": {
+      "schema": { "$ref": "#/entities/UserPrivateInfo" },
+      "description": "Private PII isolated to owner and admin."
+    },
+    "/rbacRoles/{roleId}": {
+      "schema": { "$ref": "#/entities/RbacRoleConfig" },
+      "description": "Modular RBAC role definitions."
+    },
+    "/apps/{appId}": {
+      "schema": { "$ref": "#/entities/IndieApp" },
+      "description": "Apps submitted for Google Play closed testing."
+    },
+    "/apps/{appId}/testers/{testerId}": {
+      "schema": { "$ref": "#/entities/AppTester" },
+      "description": "Registered testers participating in an app closed test."
+    },
+    "/apps/{appId}/reviews/{reviewId}": {
+      "schema": { "$ref": "#/entities/AppReview" },
+      "description": "Constructive reviews from approved testers."
+    },
+    "/apps/{appId}/comments/{commentId}": {
+      "schema": { "$ref": "#/entities/AppComment" },
+      "description": "Discussion comments under app posts."
+    },
+    "/apps/{appId}/upvotes/{userId}": {
+      "schema": { "$ref": "#/entities/AppUpvote" },
+      "description": "Quality upvotes for app posts."
+    },
+    "/groups/{groupId}": {
+      "schema": { "$ref": "#/entities/TesterGroup" },
+      "description": "Private and cohort testing groups."
+    },
+    "/groups/{groupId}/members/{memberId}": {
+      "schema": { "$ref": "#/entities/GroupMember" },
+      "description": "Memberships for testing groups."
+    },
+    "/groups/{groupId}/messages/{messageId}": {
+      "schema": { "$ref": "#/entities/GroupMessage" },
+      "description": "Group chat messages gated by membership."
+    },
+    "/conversations/{convId}": {
+      "schema": { "$ref": "#/entities/Conversation" },
+      "description": "1:1 private conversation metadata."
+    },
+    "/conversations/{convId}/messages/{messageId}": {
+      "schema": { "$ref": "#/entities/DirectMessage" },
+      "description": "1:1 private chat messages."
+    },
+    "/notifications/{notifId}": {
+      "schema": { "$ref": "#/entities/Notification" },
+      "description": "User and system notifications."
+    },
+    "/errorLogs/{logId}": {
+      "schema": { "$ref": "#/entities/ErrorLog" },
+      "description": "Tracked errors and bug reports for analytics."
+    },
+    "/collabWorkspaces/{collabId}": {
+      "schema": { "$ref": "#/entities/CollabWorkspace" },
+      "description": "APK collaboration requests and linked GitHub Actions workspaces."
+    },
+    "/collabWorkspaces/{collabId}/tasks/{taskId}": {
+      "schema": { "$ref": "#/entities/CollabTask" },
+      "description": "Shared APK development tasks gated by accepted workspace membership."
+    },
+    "/circles/{circleId}": {
+      "schema": { "$ref": "#/entities/CirclePost" },
+      "description": "Community Circles social stream posts."
+    },
+    "/circles/{circleId}/votes/{userId}": {
+      "schema": { "$ref": "#/entities/CircleVote" },
+      "description": "User ARE-UP and ARE-Down votes per Circle."
+    },
+    "/circles/{circleId}/comments/{commentId}": {
+      "schema": { "$ref": "#/entities/CircleComment" },
+      "description": "Discussion comments under a Circle post."
+    }
+  }
+}
