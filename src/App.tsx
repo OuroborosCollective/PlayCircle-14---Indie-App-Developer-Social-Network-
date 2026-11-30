@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import {
   BarChart3,
   Bell,
@@ -8,6 +8,7 @@ import {
   Home,
   LogOut,
   MessageSquare,
+  MoreHorizontal,
   ShieldCheck,
   User,
   Users,
@@ -24,11 +25,12 @@ import type {
   UserPublicProfile,
 } from './types/domain';
 import {
-  getAccessToken,
   googleSignIn,
+  googleWorkspaceSignIn,
   initAuth,
   logout,
   testConnection,
+  type WorkspaceScope,
 } from './services/firebase';
 import {
   createCirclePost,
@@ -52,17 +54,32 @@ import {
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { GoogleSignInButton } from './components/GoogleSignInButton';
 import { FeedView } from './components/FeedView';
-import { AppDetailView } from './components/AppDetailView';
-import { CircleDetailView } from './components/CircleDetailView';
 import { GroupsAndChatView } from './components/GroupsAndChatView';
-import { WorkspaceHubView } from './components/WorkspaceHubView';
-import { ComplianceAndDocsView } from './components/ComplianceAndDocsView';
-import { AnalyticsAdminView } from './components/AnalyticsAdminView';
-import { ProfileView } from './components/ProfileView';
-import { GitHubCollabView } from './components/GitHubCollabView';
 import { PlayCircleLogoMenu } from './components/PlayCircleLogoMenu';
 import { I18nProvider, useI18n } from './i18n/I18nContext';
 import { translateCategory } from './i18n/catalogI18n';
+
+const AppDetailView = lazy(() =>
+  import('./components/AppDetailView').then((module) => ({ default: module.AppDetailView }))
+);
+const CircleDetailView = lazy(() =>
+  import('./components/CircleDetailView').then((module) => ({ default: module.CircleDetailView }))
+);
+const WorkspaceHubView = lazy(() =>
+  import('./components/WorkspaceHubView').then((module) => ({ default: module.WorkspaceHubView }))
+);
+const ComplianceAndDocsView = lazy(() =>
+  import('./components/ComplianceAndDocsView').then((module) => ({ default: module.ComplianceAndDocsView }))
+);
+const AnalyticsAdminView = lazy(() =>
+  import('./components/AnalyticsAdminView').then((module) => ({ default: module.AnalyticsAdminView }))
+);
+const ProfileView = lazy(() =>
+  import('./components/ProfileView').then((module) => ({ default: module.ProfileView }))
+);
+const GitHubCollabView = lazy(() =>
+  import('./components/GitHubCollabView').then((module) => ({ default: module.GitHubCollabView }))
+);
 
 type NavSection =
   | 'feed'
@@ -90,13 +107,16 @@ function PlayCircleApp() {
   const [collabAppId, setCollabAppId] = useState<string | null>(null);
   const [activeConvId, setActiveConvId] = useState<string | null>(null);
   const [prefillEmail, setPrefillEmail] = useState<{ subject: string; body: string } | null>(null);
+  const [mobileMoreOpen, setMobileMoreOpen] = useState(false);
 
   const [currentUser, setCurrentUser] = useState<UserPublicProfile | null>(null);
   const [privateInfo, setPrivateInfo] = useState<UserPrivateInfo | null>(null);
-  const [accessToken, setAccessToken] = useState<string | null>(null);
   const [authEmail, setAuthEmail] = useState<string | null>(null);
   const [authError, setAuthError] = useState<string | null>(null);
   const [signingIn, setSigningIn] = useState(false);
+  const workspaceTokensRef = useRef(
+    new Map<string, { token: string; expiresAt: number; uid: string }>()
+  );
 
   const [apps, setApps] = useState<IndieApp[]>([]);
   const [circles, setCircles] = useState<CirclePost[]>([]);
@@ -188,8 +208,7 @@ function PlayCircleApp() {
   }, [selectedCircleId, circles]);
 
   useEffect(() => {
-    const unsub = initAuth(async (firebaseUser, token) => {
-      setAccessToken(token || getAccessToken());
+    const unsub = initAuth(async (firebaseUser) => {
       if (firebaseUser) {
         setAuthEmail(firebaseUser.email);
         try {
@@ -232,7 +251,6 @@ function PlayCircleApp() {
     setAuthError(null);
     try {
       const res = await googleSignIn();
-      setAccessToken(res.accessToken);
       setAuthEmail(res.user.email);
       const profile = await ensureUserProfile(res.user);
       setCurrentUser(profile);
@@ -247,11 +265,52 @@ function PlayCircleApp() {
     }
   };
 
+  const handleWorkspaceConnect = async (scopes: readonly WorkspaceScope[]): Promise<string> => {
+    const requestedScopes = Array.from(new Set(scopes)).sort();
+    const cacheKey = requestedScopes.join(' ');
+    const cached = workspaceTokensRef.current.get(cacheKey);
+    if (
+      cached &&
+      currentUser?.uid === cached.uid &&
+      cached.expiresAt > Date.now() + 30_000
+    ) {
+      return cached.token;
+    }
+
+    setSigningIn(true);
+    setAuthError(null);
+    try {
+      const res = await googleWorkspaceSignIn(requestedScopes as WorkspaceScope[]);
+      setAuthEmail(res.user.email);
+      if (!currentUser || currentUser.uid !== res.user.uid) {
+        const profile = await ensureUserProfile(res.user);
+        setCurrentUser(profile);
+        const priv = await getUserPrivateInfo(res.user.uid);
+        setPrivateInfo(priv);
+      }
+      if (!res.accessToken) {
+        throw new Error(messages.app.signInAbortedError);
+      }
+      workspaceTokensRef.current.set(cacheKey, {
+        token: res.accessToken,
+        expiresAt: Date.now() + 45 * 60 * 1000,
+        uid: res.user.uid,
+      });
+      return res.accessToken;
+    } catch (err) {
+      const message = err instanceof Error ? err.message : messages.app.signInAbortedError;
+      setAuthError(message);
+      throw new Error(message);
+    } finally {
+      setSigningIn(false);
+    }
+  };
+
   const handleSignOut = async () => {
     await logout();
     setCurrentUser(null);
     setPrivateInfo(null);
-    setAccessToken(null);
+    workspaceTokensRef.current.clear();
   };
 
   const handleSocialShare = async (app: IndieApp, network: 'twitter' | 'linkedin') => {
@@ -305,6 +364,14 @@ function PlayCircleApp() {
     syncCircleUrl(null);
   };
 
+  const handleNavSelect = (section: NavSection) => {
+    setSelectedAppId(null);
+    setSelectedCircleId(null);
+    syncCircleUrl(null);
+    setActiveNav(section);
+    setMobileMoreOpen(false);
+  };
+
   const handleVoteCircle = async (circleId: string, vote: CircleVoteType) => {
     if (!currentUser) {
       handleSignIn();
@@ -352,47 +419,94 @@ function PlayCircleApp() {
     { id: 'docs', label: messages.app.nav.docs, icon: BookOpen },
     { id: 'profile', label: messages.app.nav.profile, icon: User },
   ];
+  const primaryNavItems = navItems.filter((item) =>
+    ['feed', 'groups', 'messages'].includes(item.id)
+  );
+  const moreNavItems = navItems.filter((item) =>
+    ['workspace', 'github', 'compliance', 'analytics', 'docs', 'profile'].includes(item.id)
+  );
+  const moreIsActive = moreNavItems.some((item) => item.id === activeNav) && !selectedApp && !selectedCircle;
 
   return (
     <div className="min-h-screen bg-[#0B0F14] text-[#E6EDF3]">
       {/* Mobile Top Bar (compact <= 15% viewport height) */}
-      <header className="lg:hidden sticky top-0 z-30 bg-[#0B0F14]/95 backdrop-blur-sm border-b border-[#242D3A] px-3 py-2 flex items-center justify-between gap-2.5">
-        <PlayCircleLogoMenu size="sm" align="left" />
-        <nav aria-label={messages.app.mobileNavAria} className="flex items-center gap-1.5 overflow-x-auto min-w-0">
-          {navItems.map((item) => (
+      <header className="lg:hidden sticky top-0 z-30 bg-[#0B0F14]/95 backdrop-blur-sm border-b border-[#242D3A] px-3 py-2 flex flex-col gap-1.5">
+        <div className="flex items-center justify-between gap-3">
+          <PlayCircleLogoMenu size="sm" align="left" />
+          {!currentUser && (
             <button
-              key={item.id}
               type="button"
-              onClick={() => {
-                setSelectedAppId(null);
-                setSelectedCircleId(null);
-                syncCircleUrl(null);
-                setActiveNav(item.id);
-              }}
-              className={`px-2.5 py-1.5 text-xs rounded-md whitespace-nowrap shrink-0 ${
-                activeNav === item.id && !selectedApp && !selectedCircle
-                  ? 'bg-[#1C2430] text-emerald-300'
-                  : 'text-slate-400'
+              onClick={handleSignIn}
+              disabled={signingIn}
+              className="min-h-11 px-3 py-2 text-xs font-semibold bg-emerald-400 text-slate-950 rounded-lg whitespace-nowrap shrink-0 transition-colors hover:bg-emerald-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-300 focus-visible:ring-offset-2 focus-visible:ring-offset-[#0B0F14] disabled:opacity-60"
+            >
+              {messages.common.signIn}
+            </button>
+          )}
+        </div>
+        <div className="relative">
+          <nav aria-label={messages.app.mobileNavAria} className="grid grid-cols-4 gap-1">
+            {primaryNavItems.map((item) => {
+              const Icon = item.icon;
+              const active = activeNav === item.id && !selectedApp && !selectedCircle;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => handleNavSelect(item.id)}
+                  aria-current={active ? 'page' : undefined}
+                  className={`flex min-h-12 min-w-0 flex-col items-center justify-center gap-0.5 rounded-lg px-1 text-[10px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400 ${
+                    active ? 'bg-[#1C2430] text-emerald-300' : 'text-slate-400'
+                  }`}
+                >
+                  <Icon className="h-4 w-4 shrink-0" />
+                  <span className="max-w-full truncate">{item.label}</span>
+                </button>
+              );
+            })}
+            <button
+              id="mobile-more-toggle"
+              type="button"
+              aria-controls="mobile-more-menu"
+              aria-expanded={mobileMoreOpen}
+              aria-current={moreIsActive ? 'page' : undefined}
+              onClick={() => setMobileMoreOpen((open) => !open)}
+              className={`flex min-h-12 min-w-0 flex-col items-center justify-center gap-0.5 rounded-lg px-1 text-[10px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400 ${
+                moreIsActive || mobileMoreOpen ? 'bg-[#1C2430] text-emerald-300' : 'text-slate-400'
               }`}
             >
-              {item.label}
+              <MoreHorizontal className="h-4 w-4 shrink-0" />
+              <span>{messages.app.nav.more}</span>
             </button>
-          ))}
-        </nav>
-        {!currentUser && (
-          <button
-            type="button"
-            onClick={handleSignIn}
-            disabled={signingIn}
-            className="px-2.5 py-1.5 text-xs font-semibold bg-emerald-400 text-slate-950 rounded-md whitespace-nowrap shrink-0"
+          </nav>
+          <div
+            id="mobile-more-menu"
+            className={`${mobileMoreOpen ? 'grid' : 'hidden'} absolute left-0 right-0 top-full z-50 mt-2 grid-cols-2 gap-2 rounded-xl border border-[#2D3748] bg-[#0F141B] p-2 shadow-xl`}
           >
-            {messages.common.signIn}
-          </button>
-        )}
+            {moreNavItems.map((item) => {
+              const Icon = item.icon;
+              const active = activeNav === item.id && !selectedApp && !selectedCircle;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => handleNavSelect(item.id)}
+                  aria-current={active ? 'page' : undefined}
+                  className={`flex min-h-11 items-center gap-2 rounded-lg px-3 text-left text-xs transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400 ${
+                    active ? 'bg-[#1C2430] text-emerald-300' : 'text-slate-300 hover:bg-[#161C24]'
+                  }`}
+                >
+                  <Icon className="h-4 w-4 shrink-0" />
+                  <span className="truncate">{item.label}</span>
+                </button>
+              );
+            })}
+          </div>
+        </div>
       </header>
 
-      {/* Twitter-like 3-Column Layout */}
-      <div className="max-w-[1320px] mx-auto grid grid-cols-1 lg:grid-cols-[248px_minmax(0,1fr)_320px]">
+      {/* Responsive community layout: two columns at laptop, context rail on wide screens */}
+      <div className="max-w-[1320px] mx-auto grid grid-cols-1 lg:grid-cols-[248px_minmax(0,1fr)] xl:grid-cols-[248px_minmax(0,1fr)_320px]">
         {/* Left Navigation Rail */}
         <aside className="hidden lg:flex flex-col justify-between sticky top-0 h-screen border-r border-[#242D3A] px-4 py-5">
           <div className="space-y-6">
@@ -406,13 +520,9 @@ function PlayCircleApp() {
                   <button
                     key={item.id}
                     type="button"
-                    onClick={() => {
-                      setSelectedAppId(null);
-                      setSelectedCircleId(null);
-                      syncCircleUrl(null);
-                      setActiveNav(item.id);
-                    }}
-                    className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-colors whitespace-nowrap ${
+                    onClick={() => handleNavSelect(item.id)}
+                    aria-current={active ? 'page' : undefined}
+                    className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-colors whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400 focus-visible:ring-offset-2 focus-visible:ring-offset-[#0B0F14] ${
                       active
                         ? 'bg-[#161C24] text-emerald-300'
                         : 'text-slate-300 hover:bg-[#11161D] hover:text-[#E6EDF3]'
@@ -489,6 +599,13 @@ function PlayCircleApp() {
             </div>
           )}
 
+          <Suspense
+            fallback={
+              <div role="status" aria-live="polite" className="p-8 text-center text-sm text-slate-400">
+                {messages.common.loading}
+              </div>
+            }
+          >
           {selectedApp ? (
             <AppDetailView
               app={selectedApp}
@@ -583,9 +700,10 @@ function PlayCircleApp() {
           ) : activeNav === 'workspace' ? (
             <WorkspaceHubView
               currentUser={currentUser}
-              accessToken={accessToken}
               apps={apps}
               onSignIn={handleSignIn}
+              onRequestWorkspaceAccess={handleWorkspaceConnect}
+              connecting={signingIn}
               prefillEmail={prefillEmail}
             />
           ) : activeNav === 'github' ? (
@@ -614,10 +732,11 @@ function PlayCircleApp() {
               onStartDirectChat={handleStartDirectChat}
             />
           )}
+          </Suspense>
         </main>
 
         {/* Right Context Rail */}
-        <aside className="hidden lg:block p-4 space-y-5 sticky top-0 h-screen overflow-y-auto">
+        <aside className="hidden xl:block p-4 space-y-5 sticky top-0 h-screen overflow-y-auto">
           {!currentUser && (
             <div className="bg-[#11161D] border border-[#242D3A] rounded-xl p-4 space-y-3">
               <h2 className="text-sm font-semibold text-[#E6EDF3]">

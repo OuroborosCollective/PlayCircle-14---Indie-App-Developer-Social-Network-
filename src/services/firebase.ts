@@ -3,24 +3,26 @@ import {
   getAuth,
   GoogleAuthProvider,
   onAuthStateChanged,
+  reauthenticateWithPopup,
   signInWithPopup,
   type User,
 } from 'firebase/auth';
 import { doc, getDocFromServer, getFirestore } from 'firebase/firestore';
 import firebaseConfig from '../../firebase-applet-config.json';
 
-export const WORKSPACE_SCOPES = [
-  'https://www.googleapis.com/auth/gmail.send',
-  'https://www.googleapis.com/auth/gmail.readonly',
-  'https://www.googleapis.com/auth/drive.file',
-  'https://www.googleapis.com/auth/drive.readonly',
-  'https://www.googleapis.com/auth/tasks',
-  'https://www.googleapis.com/auth/forms.body',
-  'https://www.googleapis.com/auth/forms.responses.readonly',
-  'https://www.googleapis.com/auth/contacts.readonly',
-  'https://www.googleapis.com/auth/userinfo.email',
-  'https://www.googleapis.com/auth/userinfo.profile',
-] as const;
+export const WORKSPACE_SCOPES = {
+  gmailSend: 'https://www.googleapis.com/auth/gmail.send',
+  gmailRead: 'https://www.googleapis.com/auth/gmail.readonly',
+  driveFile: 'https://www.googleapis.com/auth/drive.file',
+  driveRead: 'https://www.googleapis.com/auth/drive.readonly',
+  tasksRead: 'https://www.googleapis.com/auth/tasks.readonly',
+  tasksWrite: 'https://www.googleapis.com/auth/tasks',
+  formsWrite: 'https://www.googleapis.com/auth/forms.body',
+  formsRead: 'https://www.googleapis.com/auth/forms.responses.readonly',
+  contactsRead: 'https://www.googleapis.com/auth/contacts.readonly',
+} as const;
+
+export type WorkspaceScope = (typeof WORKSPACE_SCOPES)[keyof typeof WORKSPACE_SCOPES];
 
 const typedConfig = firebaseConfig as typeof firebaseConfig & {
   firestoreDatabaseId?: string;
@@ -33,9 +35,6 @@ export const db = typedConfig.firestoreDatabaseId
 export const auth = getAuth(firebaseApp);
 
 const provider = new GoogleAuthProvider();
-for (const scope of WORKSPACE_SCOPES) {
-  provider.addScope(scope);
-}
 provider.setCustomParameters({ prompt: 'select_account' });
 
 let isSigningIn = false;
@@ -123,6 +122,30 @@ export async function googleSignIn(): Promise<{ user: User; accessToken: string 
   try {
     isSigningIn = true;
     const result = await signInWithPopup(auth, provider);
+    const credential = GoogleAuthProvider.credentialFromResult(result);
+    cachedAccessToken = credential?.accessToken ?? null;
+    return { user: result.user, accessToken: cachedAccessToken };
+  } finally {
+    isSigningIn = false;
+  }
+}
+
+export async function googleWorkspaceSignIn(
+  scopes: readonly WorkspaceScope[]
+): Promise<{ user: User; accessToken: string | null }> {
+  const workspaceProvider = new GoogleAuthProvider();
+  for (const scope of scopes) {
+    workspaceProvider.addScope(scope);
+  }
+  // New scopes trigger Google's consent screen when needed; avoid forcing it on every reconnect.
+  workspaceProvider.setCustomParameters({ prompt: 'select_account' });
+
+  try {
+    isSigningIn = true;
+    const currentUser = auth.currentUser;
+    const result = currentUser
+      ? await reauthenticateWithPopup(currentUser, workspaceProvider)
+      : await signInWithPopup(auth, workspaceProvider);
     const credential = GoogleAuthProvider.credentialFromResult(result);
     cachedAccessToken = credential?.accessToken ?? null;
     return { user: result.user, accessToken: cachedAccessToken };

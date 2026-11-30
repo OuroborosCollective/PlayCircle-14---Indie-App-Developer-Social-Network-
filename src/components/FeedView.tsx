@@ -95,6 +95,14 @@ export function FeedView({
   const [feedMode, setFeedMode] = useState<'all' | 'for_you'>('all');
   const [searchQuery, setSearchQuery] = useState('');
   const [composerOpen, setComposerOpen] = useState(false);
+  const [welcomeDismissed, setWelcomeDismissed] = useState(() => {
+    if (typeof window === 'undefined') return false;
+    try {
+      return window.localStorage.getItem('playcircle14_feed_welcome_dismissed') === 'true';
+    } catch {
+      return false;
+    }
+  });
 
   // Circle Composer state
   const [circleBody, setCircleBody] = useState('');
@@ -373,6 +381,18 @@ export function FeedView({
 
   const previewSafeImage = normalizeSafeUrl(circleImageUrl, { allowRelativeUploads: true });
   const previewSafeVideo = normalizeSafeUrl(circleVideoUrl, { allowRelativeUploads: true });
+  const handleStartAppComposer = () => {
+    setComposerOpen(true);
+    if (!currentUser) onRequireSignIn();
+  };
+  const handleDismissWelcome = () => {
+    setWelcomeDismissed(true);
+    try {
+      window.localStorage.setItem('playcircle14_feed_welcome_dismissed', 'true');
+    } catch {
+      // Keep the dismissal for the current render even when storage is unavailable.
+    }
+  };
 
   return (
     <div className="grid grid-cols-1 lg:grid-cols-4 gap-0">
@@ -397,6 +417,7 @@ export function FeedView({
           </div>
           <button
             type="button"
+            aria-expanded={composerOpen}
             onClick={() => {
               if (!currentUser) {
                 onRequireSignIn();
@@ -411,6 +432,45 @@ export function FeedView({
           </button>
         </div>
       </div>
+
+      {!welcomeDismissed && (
+        <section className="border-b border-[#242D3A] bg-[#11161D]/65 px-4 py-3">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="min-w-0 flex-1">
+              <h2 className="text-sm font-semibold text-[#E6EDF3]">
+                {messages.feed.welcomeTitle}
+              </h2>
+              <p className="mt-0.5 text-xs leading-relaxed text-slate-400">
+                {messages.feed.welcomeText}
+              </p>
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <a
+                href="#app-discovery"
+                className="inline-flex min-h-10 items-center justify-center rounded-lg border border-[#2D3748] bg-[#161C24] px-3 text-xs font-medium text-slate-200 transition-colors hover:border-emerald-500/60 hover:text-emerald-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400"
+              >
+                {messages.feed.welcomeExplore}
+              </a>
+              <button
+                type="button"
+                aria-expanded={composerOpen}
+                onClick={handleStartAppComposer}
+                className="inline-flex min-h-10 items-center justify-center rounded-lg bg-emerald-400 px-3 text-xs font-semibold text-slate-950 transition-colors hover:bg-emerald-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-300"
+              >
+                {messages.feed.welcomeSubmit}
+              </button>
+              <button
+                type="button"
+                aria-label={messages.feed.welcomeDismissAria}
+                onClick={handleDismissWelcome}
+                className="inline-flex min-h-10 min-w-10 items-center justify-center rounded-lg text-slate-400 transition-colors hover:bg-[#1C2430] hover:text-slate-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+          </div>
+        </section>
+      )}
 
       {/* App Submission Composer */}
       {composerOpen && (
@@ -916,7 +976,7 @@ export function FeedView({
       </section>
 
       {/* Apps Feed Filter & Search Controls */}
-      <div className="p-4 border-b border-[#242D3A] space-y-3 bg-[#0B0F14]">
+      <div id="app-discovery" className="scroll-mt-24 p-4 border-b border-[#242D3A] space-y-3 bg-[#0B0F14]">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-1 p-1 bg-[#11161D] border border-[#242D3A] rounded-lg">
             <button
@@ -1042,4 +1102,3 @@ export function FeedView({
     </div>
   );
 }
-

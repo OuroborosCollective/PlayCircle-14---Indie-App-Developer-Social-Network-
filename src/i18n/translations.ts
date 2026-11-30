@@ -35,6 +35,7 @@ export interface TranslationMessages {
       analytics: string;
       docs: string;
       profile: string;
+      more: string;
     };
     mobileNavAria: string;
     mainNavAria: string;
@@ -58,6 +59,11 @@ export interface TranslationMessages {
     heroAlt: string;
     heroTitle: string;
     heroSubtitle: string;
+    welcomeTitle: string;
+    welcomeText: string;
+    welcomeExplore: string;
+    welcomeSubmit: string;
+    welcomeDismissAria: string;
     closeForm: string;
     submitApp: string;
     composerTitle: string;
@@ -627,6 +633,7 @@ export const TRANSLATIONS: Record<SupportedLanguage, TranslationMessages> = {
         analytics: 'Analytics & DSGVO',
         docs: 'Dokumentation',
         profile: 'Profil',
+        more: 'Mehr',
       },
       mobileNavAria: 'Mobile Navigation',
       mainNavAria: 'Hauptnavigation',
@@ -653,6 +660,11 @@ export const TRANSLATIONS: Record<SupportedLanguage, TranslationMessages> = {
       heroTitle: 'Echte Indie-Tester für deinen Google Play Launch',
       heroSubtitle:
         'Meistere die 14-Tester-Hürde durch verifiziertes Feedback, automatische Kohorten-Zuweisung und Play-Compliance.',
+      welcomeTitle: 'Neu bei PlayCircle?',
+      welcomeText: 'Entdecke Indie-Apps im Community-Feed, teile Updates oder stelle dein Projekt vor.',
+      welcomeExplore: 'Apps entdecken',
+      welcomeSubmit: 'Projekt vorstellen',
+      welcomeDismissAria: 'Willkommenshinweis ausblenden',
       closeForm: 'Formular schließen',
       submitApp: 'App einreichen',
       composerTitle: 'Neue App für den 14-Tage Play-Test vorstellen',
@@ -1106,7 +1118,7 @@ export const TRANSLATIONS: Record<SupportedLanguage, TranslationMessages> = {
     workspace: {
       introTitle: 'Google Workspace Integration (OAuth 2.0)',
       introSubtitle:
-        'Melde dich mit Google an, um Gmail-Testbenachrichtigungen zu versenden, App-Videos in Google Drive zu sichern, 14-Tage-Aufgaben in Google Tasks zu synchronisieren, Google Forms-Feedbackbögen zu erstellen und Kontakte einzuladen.',
+        'Google-Berechtigungen werden erst angefragt, wenn du den jeweiligen Dienst nutzt: Gmail, Drive, Aufgaben, Formulare oder Kontakte.',
       signInAndConnect: 'Mit Google anmelden & Workspace verbinden',
       hubTitle: 'Google Workspace Hub',
       connectedSummary:
@@ -1256,6 +1268,7 @@ export const TRANSLATIONS: Record<SupportedLanguage, TranslationMessages> = {
         analytics: 'Analytics & GDPR',
         docs: 'Docs',
         profile: 'Profile',
+        more: 'More',
       },
       mobileNavAria: 'Mobile Navigation',
       mainNavAria: 'Main Navigation',
@@ -1282,6 +1295,11 @@ export const TRANSLATIONS: Record<SupportedLanguage, TranslationMessages> = {
       heroTitle: 'Real Indie Testers for Your Google Play Launch',
       heroSubtitle:
         'Clear the 14-tester requirement honestly through verified feedback, automatic cohort matching, and Play policy compliance.',
+      welcomeTitle: 'New to PlayCircle?',
+      welcomeText: 'Discover indie apps in the community feed, share updates, or introduce your project.',
+      welcomeExplore: 'Discover apps',
+      welcomeSubmit: 'Introduce a project',
+      welcomeDismissAria: 'Dismiss welcome note',
       closeForm: 'Close form',
       submitApp: 'Submit app',
       composerTitle: 'Pitch a new app for the 14-day Play closed test',
@@ -1734,7 +1752,7 @@ export const TRANSLATIONS: Record<SupportedLanguage, TranslationMessages> = {
     workspace: {
       introTitle: 'Google Workspace Integration (OAuth 2.0)',
       introSubtitle:
-        'Sign in with Google to send Gmail test kickoff notices, back up app videos to Google Drive, sync 14-day tasks to Google Tasks, create Google Forms surveys, and invite Contacts.',
+        'Google permissions are requested only when you use the corresponding service: Gmail, Drive, Tasks, Forms, or Contacts.',
       signInAndConnect: 'Sign in with Google & Connect Workspace',
       hubTitle: 'Google Workspace Hub',
       connectedSummary:
@@ -1883,6 +1901,7 @@ export const TRANSLATIONS: Record<SupportedLanguage, TranslationMessages> = {
         analytics: 'Analítica y RGPD',
         docs: 'Documentación',
         profile: 'Perfil',
+        more: 'Más',
       },
       mobileNavAria: 'Navegación móvil',
       mainNavAria: 'Navegación principal',
@@ -1909,6 +1928,11 @@ export const TRANSLATIONS: Record<SupportedLanguage, TranslationMessages> = {
       heroTitle: 'Testers Indie reales para tu lanzamiento en Google Play',
       heroSubtitle:
         'Supera el requisito de 14 testers de forma honesta con feedback verificado, asignación automática de cohortes y cumplimiento Play.',
+      welcomeTitle: '¿Nuevo en PlayCircle?',
+      welcomeText: 'Descubre apps indie en el feed, comparte novedades o presenta tu proyecto.',
+      welcomeExplore: 'Descubrir apps',
+      welcomeSubmit: 'Presentar proyecto',
+      welcomeDismissAria: 'Ocultar bienvenida',
       closeForm: 'Cerrar formulario',
       submitApp: 'Enviar app',
       composerTitle: 'Presentar nueva app para prueba cerrada de 14 días',
@@ -2362,7 +2386,7 @@ export const TRANSLATIONS: Record<SupportedLanguage, TranslationMessages> = {
     workspace: {
       introTitle: 'Integración Google Workspace (OAuth 2.0)',
       introSubtitle:
-        'Inicia sesión con Google para enviar avisos de prueba por Gmail, guardar vídeos en Google Drive, sincronizar tareas de 14 días en Google Tasks, crear formularios en Google Forms e invitar contactos.',
+        'Los permisos de Google solo se solicitan al usar el servicio correspondiente: Gmail, Drive, Tasks, Forms o Contactos.',
       signInAndConnect: 'Entrar con Google y conectar Workspace',
       hubTitle: 'Google Workspace Hub',
       connectedSummary:
@@ -2511,6 +2535,7 @@ export const TRANSLATIONS: Record<SupportedLanguage, TranslationMessages> = {
         analytics: 'Analytics & RGPD',
         docs: 'Documentation',
         profile: 'Profil',
+        more: 'Plus',
       },
       mobileNavAria: 'Navigation mobile',
       mainNavAria: 'Navigation principale',
@@ -2537,6 +2562,11 @@ export const TRANSLATIONS: Record<SupportedLanguage, TranslationMessages> = {
       heroTitle: 'De vrais testeurs Indie pour votre lancement Google Play',
       heroSubtitle:
         'Franchissez le cap des 14 testeurs grâce à des retours vérifiés, une attribution automatique de cohortes et la conformité Play.',
+      welcomeTitle: 'Nouveau sur PlayCircle ?',
+      welcomeText: 'Découvrez des apps indie dans le fil communautaire, partagez vos nouvelles ou présentez votre projet.',
+      welcomeExplore: 'Découvrir les apps',
+      welcomeSubmit: 'Présenter un projet',
+      welcomeDismissAria: 'Masquer le message de bienvenue',
       closeForm: 'Fermer le formulaire',
       submitApp: 'Soumettre une app',
       composerTitle: 'Présenter une nouvelle app pour le test fermé de 14 jours',
@@ -2990,7 +3020,7 @@ export const TRANSLATIONS: Record<SupportedLanguage, TranslationMessages> = {
     workspace: {
       introTitle: 'Intégration Google Workspace (OAuth 2.0)',
       introSubtitle:
-        'Connectez-vous avec Google pour envoyer des avis de test via Gmail, stocker vos vidéos sur Google Drive, suivre vos tâches 14 jours dans Google Tasks, créer des formulaires Google Forms et inviter vos Contacts.',
+        'Les autorisations Google sont demandées uniquement lorsque vous utilisez le service concerné : Gmail, Drive, Tasks, Forms ou Contacts.',
       signInAndConnect: 'Connexion Google & Workspace',
       hubTitle: 'Google Workspace Hub',
       connectedSummary:
