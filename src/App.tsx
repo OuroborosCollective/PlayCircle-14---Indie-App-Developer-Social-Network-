@@ -27,6 +27,10 @@ import type {
 import {
   googleSignIn,
   googleWorkspaceSignIn,
+  assertWorkspaceSession,
+  getWorkspaceSessionGeneration,
+  pruneWorkspaceTokens,
+  WorkspaceSessionEndedError,
   initAuth,
   logout,
   testConnection,
@@ -116,9 +120,7 @@ function PlayCircleApp() {
   const [authEmail, setAuthEmail] = useState<string | null>(null);
   const [authError, setAuthError] = useState<string | null>(null);
   const [signingIn, setSigningIn] = useState(false);
-  const workspaceTokensRef = useRef(
-    new Map<string, { token: string; expiresAt: number; uid: string }>()
-  );
+  const signingOutRef = useRef(false);
 
   const [apps, setApps] = useState<IndieApp[]>([]);
   const [circles, setCircles] = useState<CirclePost[]>([]);
@@ -210,25 +212,53 @@ function PlayCircleApp() {
   }, [selectedCircleId, circles]);
 
   useEffect(() => {
+    let cancelled = false;
+    let update = 0;
     const unsub = initAuth(async (firebaseUser) => {
-      if (firebaseUser) {
-        setAuthEmail(firebaseUser.email);
-        try {
-          const profile = await ensureUserProfile(firebaseUser);
-          setCurrentUser(profile);
-          const priv = await getUserPrivateInfo(firebaseUser.uid);
-          setPrivateInfo(priv);
-        } catch (err) {
-          setAuthError(err instanceof Error ? err.message : messages.app.profileLoadError);
-        }
-      } else {
+      const currentUpdate = ++update;
+      if (!firebaseUser) {
         setCurrentUser(null);
         setPrivateInfo(null);
         setAuthEmail(null);
+        return;
+      }
+      const generation = getWorkspaceSessionGeneration();
+      const stillCurrent = () => {
+        if (cancelled || update !== currentUpdate || signingOutRef.current) return false;
+        try {
+          assertWorkspaceSession(generation, firebaseUser.uid);
+          return true;
+        } catch {
+          return false;
+        }
+      };
+      if (!stillCurrent()) return;
+      setAuthEmail(firebaseUser.email);
+      try {
+        const profile = await ensureUserProfile(firebaseUser);
+        if (!stillCurrent()) return;
+        const priv = await getUserPrivateInfo(firebaseUser.uid);
+        if (!stillCurrent()) return;
+        setCurrentUser(profile);
+        setPrivateInfo(priv);
+      } catch (err) {
+        if (stillCurrent()) setAuthError(err instanceof Error ? err.message : messages.app.profileLoadError);
       }
     });
-    return () => unsub();
+    return () => {
+      cancelled = true;
+      unsub();
+    };
   }, [messages.app.profileLoadError]);
+
+  useEffect(() => {
+    document.addEventListener('visibilitychange', pruneWorkspaceTokens);
+    window.addEventListener('focus', pruneWorkspaceTokens);
+    return () => {
+      document.removeEventListener('visibilitychange', pruneWorkspaceTokens);
+      window.removeEventListener('focus', pruneWorkspaceTokens);
+    };
+  }, []);
 
   useEffect(() => {
     const unsubGroups = subscribeGroups(currentUser?.uid || null, setGroups);
@@ -249,59 +279,38 @@ function PlayCircleApp() {
   }, [currentUser, isAdminUser]);
 
   const handleSignIn = async () => {
+    if (signingOutRef.current) return;
     setSigningIn(true);
     setAuthError(null);
     try {
-      const res = await googleSignIn();
-      setAuthEmail(res.user.email);
-      const profile = await ensureUserProfile(res.user);
-      setCurrentUser(profile);
-      const priv = await getUserPrivateInfo(res.user.uid);
-      setPrivateInfo(priv);
+      await googleSignIn();
+      // The auth observer owns profile loading; avoid stale duplicate writes.
     } catch (err) {
-      setAuthError(
-        err instanceof Error ? err.message : messages.app.signInAbortedError
-      );
+      if (!(err instanceof WorkspaceSessionEndedError)) {
+        setAuthError(err instanceof Error ? err.message : messages.app.signInAbortedError);
+      }
     } finally {
       setSigningIn(false);
     }
   };
 
   const handleWorkspaceConnect = async (scopes: readonly WorkspaceScope[]): Promise<string> => {
-    const requestedScopes = Array.from(new Set(scopes)).sort();
-    const cacheKey = requestedScopes.join(' ');
-    const cached = workspaceTokensRef.current.get(cacheKey);
-    if (
-      cached &&
-      currentUser?.uid === cached.uid &&
-      cached.expiresAt > Date.now() + 30_000
-    ) {
-      return cached.token;
-    }
-
+    const uid = currentUser?.uid;
+    const generation = getWorkspaceSessionGeneration();
+    if (!uid || signingOutRef.current) throw new Error(messages.app.workspaceSessionEndedError);
     setSigningIn(true);
     setAuthError(null);
     try {
-      const res = await googleWorkspaceSignIn(requestedScopes as WorkspaceScope[]);
-      setAuthEmail(res.user.email);
-      if (!currentUser || currentUser.uid !== res.user.uid) {
-        const profile = await ensureUserProfile(res.user);
-        setCurrentUser(profile);
-        const priv = await getUserPrivateInfo(res.user.uid);
-        setPrivateInfo(priv);
-      }
-      if (!res.accessToken) {
-        throw new Error(messages.app.signInAbortedError);
-      }
-      workspaceTokensRef.current.set(cacheKey, {
-        token: res.accessToken,
-        expiresAt: Date.now() + 45 * 60 * 1000,
-        uid: res.user.uid,
-      });
-      return res.accessToken;
+      assertWorkspaceSession(generation, uid);
+      const result = await googleWorkspaceSignIn(scopes);
+      assertWorkspaceSession(generation, uid);
+      if (signingOutRef.current || result.user.uid !== uid) throw new WorkspaceSessionEndedError();
+      return result.accessToken;
     } catch (err) {
-      const message = err instanceof Error ? err.message : messages.app.signInAbortedError;
-      setAuthError(message);
+      const message = err instanceof WorkspaceSessionEndedError
+        ? messages.app.workspaceSessionEndedError
+        : err instanceof Error ? err.message : messages.app.signInAbortedError;
+      if (!signingOutRef.current && generation === getWorkspaceSessionGeneration()) setAuthError(message);
       throw new Error(message);
     } finally {
       setSigningIn(false);
@@ -309,10 +318,19 @@ function PlayCircleApp() {
   };
 
   const handleSignOut = async () => {
-    await logout();
-    setCurrentUser(null);
-    setPrivateInfo(null);
-    workspaceTokensRef.current.clear();
+    if (signingOutRef.current) return;
+    signingOutRef.current = true;
+    setAuthError(null);
+    try {
+      await logout();
+      setCurrentUser(null);
+      setPrivateInfo(null);
+      setAuthEmail(null);
+    } catch (err) {
+      setAuthError(err instanceof Error ? err.message : messages.app.signOutError);
+    } finally {
+      signingOutRef.current = false;
+    }
   };
 
   const handleSocialShare = async (app: IndieApp, network: 'twitter' | 'linkedin') => {

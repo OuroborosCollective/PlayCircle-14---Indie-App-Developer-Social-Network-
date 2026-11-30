@@ -41,6 +41,8 @@ export interface TranslationMessages {
     mainNavAria: string;
     profileLoadError: string;
     signInAbortedError: string;
+    workspaceSessionEndedError: string;
+    signOutError: string;
     shareMilestone: string;
     shareReadyFor: string;
     postOnX: string;
@@ -639,6 +641,8 @@ export const TRANSLATIONS: Record<SupportedLanguage, TranslationMessages> = {
       mainNavAria: 'Hauptnavigation',
       profileLoadError: 'Profil konnte nicht geladen werden.',
       signInAbortedError: 'Google-Anmeldung wurde abgebrochen oder blockiert.',
+      workspaceSessionEndedError: 'Die Workspace-Sitzung wurde beendet. Melde dich erneut an, um fortzufahren.',
+      signOutError: 'Die Abmeldung ist fehlgeschlagen.',
       shareMilestone: '{count}/{target} Tester im geschlossenen Google Play Test!',
       shareReadyFor: 'Teilen bereit für',
       postOnX: 'Auf X posten',
@@ -663,7 +667,7 @@ export const TRANSLATIONS: Record<SupportedLanguage, TranslationMessages> = {
       welcomeTitle: 'Neu bei PlayCircle?',
       welcomeText: 'Entdecke Indie-Apps im Community-Feed, teile Updates oder stelle dein Projekt vor.',
       welcomeExplore: 'Apps entdecken',
-      welcomeSubmit: 'Projekt vorstellen',
+      welcomeSubmit: 'Projekt zum Testen vorstellen',
       welcomeDismissAria: 'Willkommenshinweis ausblenden',
       closeForm: 'Formular schließen',
       submitApp: 'App einreichen',
@@ -1274,6 +1278,8 @@ export const TRANSLATIONS: Record<SupportedLanguage, TranslationMessages> = {
       mainNavAria: 'Main Navigation',
       profileLoadError: 'Could not load user profile.',
       signInAbortedError: 'Google sign-in was cancelled or blocked.',
+      workspaceSessionEndedError: 'The Workspace session ended. Sign in again to continue.',
+      signOutError: 'Sign-out failed.',
       shareMilestone: '{count}/{target} testers in closed Google Play test!',
       shareReadyFor: 'Ready to share for',
       postOnX: 'Post on X',
@@ -1298,8 +1304,8 @@ export const TRANSLATIONS: Record<SupportedLanguage, TranslationMessages> = {
       welcomeTitle: 'New to PlayCircle?',
       welcomeText: 'Discover indie apps in the community feed, share updates, or introduce your project.',
       welcomeExplore: 'Discover apps',
-      welcomeSubmit: 'Introduce a project',
-      welcomeDismissAria: 'Dismiss welcome note',
+      welcomeSubmit: 'Submit a project for testing',
+      welcomeDismissAria: 'Dismiss welcome message',
       closeForm: 'Close form',
       submitApp: 'Submit app',
       composerTitle: 'Pitch a new app for the 14-day Play closed test',
@@ -1907,6 +1913,8 @@ export const TRANSLATIONS: Record<SupportedLanguage, TranslationMessages> = {
       mainNavAria: 'Navegación principal',
       profileLoadError: 'No se pudo cargar el perfil.',
       signInAbortedError: 'El inicio de sesión con Google fue cancelado o bloqueado.',
+      workspaceSessionEndedError: 'La sesión de Workspace ha terminado. Vuelve a iniciar sesión para continuar.',
+      signOutError: 'No se pudo cerrar la sesión.',
       shareMilestone: '¡{count}/{target} testers en la prueba cerrada de Google Play!',
       shareReadyFor: 'Listo para compartir:',
       postOnX: 'Publicar en X',
@@ -1931,7 +1939,7 @@ export const TRANSLATIONS: Record<SupportedLanguage, TranslationMessages> = {
       welcomeTitle: '¿Nuevo en PlayCircle?',
       welcomeText: 'Descubre apps indie en el feed, comparte novedades o presenta tu proyecto.',
       welcomeExplore: 'Descubrir apps',
-      welcomeSubmit: 'Presentar proyecto',
+      welcomeSubmit: 'Presentar un proyecto para pruebas',
       welcomeDismissAria: 'Ocultar bienvenida',
       closeForm: 'Cerrar formulario',
       submitApp: 'Enviar app',
@@ -2541,6 +2549,8 @@ export const TRANSLATIONS: Record<SupportedLanguage, TranslationMessages> = {
       mainNavAria: 'Navigation principale',
       profileLoadError: 'Impossible de charger le profil.',
       signInAbortedError: 'Connexion Google annulée ou bloquée.',
+      workspaceSessionEndedError: 'La session Workspace est terminée. Reconnectez-vous pour continuer.',
+      signOutError: 'La déconnexion a échoué.',
       shareMilestone: '{count}/{target} testeurs dans le test fermé Google Play !',
       shareReadyFor: 'Prêt à partager pour',
       postOnX: 'Publier sur X',
@@ -2565,7 +2575,7 @@ export const TRANSLATIONS: Record<SupportedLanguage, TranslationMessages> = {
       welcomeTitle: 'Nouveau sur PlayCircle ?',
       welcomeText: 'Découvrez des apps indie dans le fil communautaire, partagez vos nouvelles ou présentez votre projet.',
       welcomeExplore: 'Découvrir les apps',
-      welcomeSubmit: 'Présenter un projet',
+      welcomeSubmit: 'Proposer un projet à tester',
       welcomeDismissAria: 'Masquer le message de bienvenue',
       closeForm: 'Fermer le formulaire',
       submitApp: 'Soumettre une app',
