@@ -10,6 +10,7 @@ import {
   Users,
 } from 'lucide-react';
 import type { IndieApp, UserPublicProfile } from '../types/domain';
+import { WORKSPACE_SCOPES, type WorkspaceScope } from '../services/firebase';
 import {
   createGoogleTask,
   createTesterFeedbackForm,
@@ -31,9 +32,10 @@ import { interpolate } from '../i18n/types';
 
 interface WorkspaceHubViewProps {
   currentUser: UserPublicProfile | null;
-  accessToken: string | null;
   apps: IndieApp[];
   onSignIn: () => void;
+  onRequestWorkspaceAccess: (scopes: readonly WorkspaceScope[]) => Promise<string>;
+  connecting?: boolean;
   prefillEmail?: { subject: string; body: string } | null;
 }
 
@@ -46,9 +48,10 @@ type PendingConfirmAction = {
 
 export function WorkspaceHubView({
   currentUser,
-  accessToken,
   apps,
   onSignIn,
+  onRequestWorkspaceAccess,
+  connecting = false,
   prefillEmail,
 }: WorkspaceHubViewProps) {
   const { messages } = useI18n();
@@ -112,17 +115,21 @@ export function WorkspaceHubView({
     }
   };
 
-  if (!currentUser || !accessToken) {
+  if (!currentUser) {
     return (
-      <div className="p-8 text-center space-y-4">
-        <h2 className="text-lg font-semibold text-[#E6EDF3]">
+      <div className="mx-auto max-w-2xl rounded-2xl border border-[#242D3A] bg-[#11161D]/70 px-5 py-8 text-center space-y-4 sm:px-8">
+        <h2 className="text-xl font-semibold text-[#E6EDF3]">
           {w.introTitle}
         </h2>
         <p className="text-sm text-slate-300 max-w-lg mx-auto">
           {w.introSubtitle}
         </p>
         <div className="flex justify-center pt-2">
-          <GoogleSignInButton onClick={onSignIn} label={w.signInAndConnect} />
+          <GoogleSignInButton
+            onClick={onSignIn}
+            disabled={connecting}
+            label={messages.common.signInWithGoogle}
+          />
         </div>
       </div>
     );
@@ -138,6 +145,9 @@ export function WorkspaceHubView({
               name: currentUser.displayName,
               handle: currentUser.handle,
             })}
+          </p>
+          <p className="mt-1 max-w-2xl text-xs leading-relaxed text-slate-400">
+            {w.introSubtitle}
           </p>
         </div>
       </div>
@@ -167,6 +177,7 @@ export function WorkspaceHubView({
             disabled={busy}
             onClick={() =>
               executeSafely(async () => {
+                const accessToken = await onRequestWorkspaceAccess([WORKSPACE_SCOPES.gmailRead]);
                 const res = await listRecentGmailThreads(accessToken);
                 setGmailThreads(res.messages);
                 setStatusMsg(interpolate(w.gmailLoadedMsg, { count: res.messages.length }));
@@ -211,6 +222,7 @@ export function WorkspaceHubView({
               description: w.confirmEmailDesc,
               details: [`${w.detailTo} ${emailTo}`, `${w.detailSubject} ${emailSubject}`],
               run: async () => {
+                const accessToken = await onRequestWorkspaceAccess([WORKSPACE_SCOPES.gmailSend]);
                 const sent = await sendTestStartEmail({
                   accessToken,
                   toEmail: emailTo.trim(),
@@ -253,6 +265,7 @@ export function WorkspaceHubView({
               disabled={busy}
               onClick={() =>
                 executeSafely(async () => {
+                  const accessToken = await onRequestWorkspaceAccess([WORKSPACE_SCOPES.driveRead]);
                   const files = await listDriveFiles(accessToken);
                   setDriveFiles(files);
                   setStatusMsg(interpolate(w.driveLoadedMsg, { count: files.length }));
@@ -284,6 +297,7 @@ export function WorkspaceHubView({
                     `${w.detailSize} ${driveUploadFile.size} Bytes`,
                   ],
                   run: async () => {
+                    const accessToken = await onRequestWorkspaceAccess([WORKSPACE_SCOPES.driveFile]);
                     const uploaded = await uploadBlobToDrive({
                       accessToken,
                       fileName: driveUploadFile.name,
@@ -333,6 +347,7 @@ export function WorkspaceHubView({
               disabled={busy}
               onClick={() =>
                 executeSafely(async () => {
+                  const accessToken = await onRequestWorkspaceAccess([WORKSPACE_SCOPES.contactsRead]);
                   const list = await listGoogleContacts(accessToken);
                   setContacts(list);
                   setStatusMsg(interpolate(w.contactsLoadedMsg, { count: list.length }));
@@ -384,6 +399,7 @@ export function WorkspaceHubView({
               disabled={busy}
               onClick={() =>
                 executeSafely(async () => {
+                  const accessToken = await onRequestWorkspaceAccess([WORKSPACE_SCOPES.tasksRead]);
                   const data = await listDefaultTasks(accessToken);
                   setTaskListId(data.listId);
                   setTasks(data.tasks);
@@ -415,6 +431,7 @@ export function WorkspaceHubView({
                   description: w.confirmTaskDesc,
                   details: [`${w.detailTask} ${newTaskTitle}`],
                   run: async () => {
+                    const accessToken = await onRequestWorkspaceAccess([WORKSPACE_SCOPES.tasksWrite]);
                     const created = await createGoogleTask({
                       accessToken,
                       listId: taskListId,
@@ -477,6 +494,7 @@ export function WorkspaceHubView({
                   description: w.confirmFormDesc,
                   details: [`App: ${appTitle}`, `Package: ${packageName}`],
                   run: async () => {
+                    const accessToken = await onRequestWorkspaceAccess([WORKSPACE_SCOPES.formsWrite]);
                     const form = await createTesterFeedbackForm({
                       accessToken,
                       appTitle,
@@ -517,6 +535,7 @@ export function WorkspaceHubView({
                   type="button"
                   onClick={() =>
                     executeSafely(async () => {
+                      const accessToken = await onRequestWorkspaceAccess([WORKSPACE_SCOPES.formsRead]);
                       const count = await fetchFormResponses(accessToken, createdForm.formId);
                       setFormResponsesCount(count);
                     })
