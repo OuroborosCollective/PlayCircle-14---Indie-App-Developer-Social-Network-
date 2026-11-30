@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useMemo, useRef, useState } from 'react';
 import {
   ChevronDown,
   Hash,
@@ -95,6 +95,7 @@ export function FeedView({
   const [feedMode, setFeedMode] = useState<'all' | 'for_you'>('all');
   const [searchQuery, setSearchQuery] = useState('');
   const [composerOpen, setComposerOpen] = useState(false);
+  const heroComposerButtonRef = useRef<HTMLButtonElement>(null);
   const [welcomeDismissed, setWelcomeDismissed] = useState(() => {
     if (typeof window === 'undefined') return false;
     try {
@@ -386,6 +387,8 @@ export function FeedView({
     if (!currentUser) onRequireSignIn();
   };
   const handleDismissWelcome = () => {
+    // The hero control remains mounted when the welcome section disappears.
+    heroComposerButtonRef.current?.focus();
     setWelcomeDismissed(true);
     try {
       window.localStorage.setItem('playcircle14_feed_welcome_dismissed', 'true');
@@ -417,13 +420,18 @@ export function FeedView({
           </div>
           <button
             type="button"
+            ref={heroComposerButtonRef}
             aria-expanded={composerOpen}
             onClick={() => {
+              if (composerOpen) {
+                setComposerOpen(false);
+                return;
+              }
               if (!currentUser) {
                 onRequireSignIn();
                 return;
               }
-              setComposerOpen((prev) => !prev);
+              setComposerOpen(true);
             }}
             className="inline-flex items-center gap-2 px-4 py-2 text-xs font-semibold bg-emerald-400 text-slate-950 rounded-lg hover:bg-emerald-300 transition-colors whitespace-nowrap shrink-0"
           >
