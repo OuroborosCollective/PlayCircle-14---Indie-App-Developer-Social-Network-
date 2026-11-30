@@ -33,6 +33,28 @@ export default defineConfig(() => {
         '@': path.resolve(__dirname, '.'),
       },
     },
+    build: {
+      rolldownOptions: {
+        output: {
+          codeSplitting: {
+            groups: [
+              {
+                name: 'firebase',
+                test: /node_modules[\\/](?:@firebase|firebase)[\\/]/,
+                minSize: 100 * 1024,
+                maxSize: 350 * 1024,
+              },
+              {
+                name: 'vendor',
+                test: /node_modules[\\/]/,
+                minSize: 60 * 1024,
+                maxSize: 350 * 1024,
+              },
+            ],
+          },
+        },
+      },
+    },
     server: {
       // HMR is disabled in AI Studio via DISABLE_HMR env var.
       // Do not modify—file watching is disabled to prevent flickering during agent edits.
