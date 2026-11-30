@@ -54,7 +54,6 @@ import {
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { GoogleSignInButton } from './components/GoogleSignInButton';
 import { FeedView } from './components/FeedView';
-import { GroupsAndChatView } from './components/GroupsAndChatView';
 import { PlayCircleLogoMenu } from './components/PlayCircleLogoMenu';
 import { I18nProvider, useI18n } from './i18n/I18nContext';
 import { translateCategory } from './i18n/catalogI18n';
@@ -79,6 +78,9 @@ const ProfileView = lazy(() =>
 );
 const GitHubCollabView = lazy(() =>
   import('./components/GitHubCollabView').then((module) => ({ default: module.GitHubCollabView }))
+);
+const GroupsAndChatView = lazy(() =>
+  import('./components/GroupsAndChatView').then((module) => ({ default: module.GroupsAndChatView }))
 );
 
 type NavSection =
