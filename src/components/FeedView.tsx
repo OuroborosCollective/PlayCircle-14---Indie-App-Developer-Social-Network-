@@ -1099,7 +1099,7 @@ export function FeedView({
                   onClick={() => onChangeHashtagFilter(tag)}
                   className="w-full flex items-center justify-between text-left px-3 py-2 rounded-lg bg-[#0B0F14] border border-[#242D3A] hover:border-emerald-400/50 text-xs transition-colors group"
                 >
-                  <span className="font-semibold text-emerald-300 group-hover:underline">#{tag}</span>
+                  <span className="font-semibold text-emerald-300 group-hover:underline">#{tag.replace(/^#+/, '')}</span>
                   <span className="text-slate-400 tabular-nums">{count} posts</span>
                 </button>
               ))}

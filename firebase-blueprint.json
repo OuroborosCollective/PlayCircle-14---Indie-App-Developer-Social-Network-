@@ -290,6 +290,7 @@
         "body": { "type": "string", "minLength": 1, "maxLength": 1000 },
         "hashtags": { "type": "array", "description": "Up to 10 normalized hashtags" },
         "imageUrl": { "type": "string", "maxLength": 500 },
+        "videoUrl": { "type": "string", "maxLength": 500 },
         "linkUrl": { "type": "string", "maxLength": 400 },
         "linkedAppId": { "type": "string", "maxLength": 128 },
         "linkedAppTitle": { "type": "string", "maxLength": 100 },

@@ -23,7 +23,8 @@ import {
   parseCircleHashtags,
   sliceCirclesPage,
 } from './circleHelpers';
-import type { CirclePost, UserPublicProfile } from '../types/domain';
+import { computeTesterProgressMetrics } from './testerProgress';
+import type { AppTester, CirclePost, UserPublicProfile } from '../types/domain';
 
 const sampleCandidates: UserPublicProfile[] = [
   {
@@ -243,4 +244,47 @@ test('circleHelpers parses hashtags, enforces safe URLs, slices 10 newest, filte
   assert.equal(tagFiltered[0].id, 'c-1');
 
   assert.equal(computeAreScore(posts[0]), 2);
+});
+
+test('computeTesterProgressMetrics computes target ratio, remaining slots, and cohort breakdowns', () => {
+  const signedOutPartial = computeTesterProgressMetrics(9, 14, []);
+  assert.equal(signedOutPartial.currentTesters, 9);
+  assert.equal(signedOutPartial.targetTesters, 14);
+  assert.equal(signedOutPartial.percentOfTarget, 64);
+  assert.equal(signedOutPartial.remainingTesters, 5);
+  assert.equal(signedOutPartial.goalReached, false);
+  assert.equal(signedOutPartial.readyCount, 9);
+  assert.equal(signedOutPartial.pendingCount, 0);
+
+  const cohort: AppTester[] = [
+    ...Array.from({ length: 11 }, (_, idx) => ({
+      id: `t-ready-${idx}`,
+      appId: 'app-1',
+      appOwnerId: 'owner-1',
+      userId: `u-${idx}`,
+      displayName: `Tester ${idx}`,
+      handle: `tester${idx}`,
+      status: idx < 4 ? ('completed' as const) : ('active' as const),
+      daysCompleted: idx < 4 ? 14 : 6,
+    })),
+    ...Array.from({ length: 3 }, (_, idx) => ({
+      id: `t-pend-${idx}`,
+      appId: 'app-1',
+      appOwnerId: 'owner-1',
+      userId: `p-${idx}`,
+      displayName: `Pending ${idx}`,
+      handle: `pending${idx}`,
+      status: 'pending' as const,
+      daysCompleted: 0,
+    })),
+  ];
+
+  const reached = computeTesterProgressMetrics(14, 14, cohort);
+  assert.equal(reached.currentTesters, 14);
+  assert.equal(reached.percentOfTarget, 100);
+  assert.equal(reached.remainingTesters, 0);
+  assert.equal(reached.goalReached, true);
+  assert.equal(reached.readyCount, 11);
+  assert.equal(reached.pendingCount, 3);
+  assert.equal(reached.completed14DayCount, 4);
 });

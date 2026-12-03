@@ -239,6 +239,15 @@ export interface TranslationMessages {
     msgCollabSent: string;
     errCollabFailed: string;
     errCommentFailed: string;
+    gaugeTitle: string;
+    gaugeTargetReached: string;
+    gaugeRemaining: string;
+    gaugeActiveApproved: string;
+    gaugePending: string;
+    gaugeRemainingSlots: string;
+    gaugeCompletedDays: string;
+    gaugeOfTarget: string;
+    gaugeAriaLabel: string;
   };
   compliance: {
     tabCompliance: string;
@@ -856,6 +865,15 @@ export const TRANSLATIONS: Record<SupportedLanguage, TranslationMessages> = {
         'APK-Mitarbeitsanfrage an {owner} gesendet. Bei Annahme wird der gemeinsame GitHub-Workspace freigeschaltet.',
       errCollabFailed: 'Anfrage fehlgeschlagen.',
       errCommentFailed: 'Kommentar fehlgeschlagen.',
+      gaugeTitle: '14-Tester-Ziel (Closed Testing)',
+      gaugeTargetReached: 'Ziel erreicht – bereit für das 14-Tage-Tracking',
+      gaugeRemaining: 'Noch {count} Tester bis zum Ziel',
+      gaugeActiveApproved: 'Aktiv & zugelassen',
+      gaugePending: 'Wartend',
+      gaugeRemainingSlots: 'Offene Plätze',
+      gaugeCompletedDays: '{count} Tester haben 14 Tage abgeschlossen',
+      gaugeOfTarget: '{percent}% des {target}-Tester-Ziels erreicht',
+      gaugeAriaLabel: 'Tester-Fortschrittsanzeige: {current} von {target} Testern ({percent}%)',
     },
     compliance: {
       tabCompliance: 'Play-Richtlinien & Validator',
@@ -1492,6 +1510,15 @@ export const TRANSLATIONS: Record<SupportedLanguage, TranslationMessages> = {
         'APK collaboration request sent to {owner}. Acceptance unlocks the shared GitHub workspace.',
       errCollabFailed: 'Request failed.',
       errCommentFailed: 'Comment failed.',
+      gaugeTitle: '14-Tester Closed Testing Target',
+      gaugeTargetReached: 'Target reached — ready for 14-day tracking',
+      gaugeRemaining: '{count} more testers needed',
+      gaugeActiveApproved: 'Active & approved',
+      gaugePending: 'Pending review',
+      gaugeRemainingSlots: 'Open slots',
+      gaugeCompletedDays: '{count} testers completed 14 days',
+      gaugeOfTarget: '{percent}% of {target}-tester target reached',
+      gaugeAriaLabel: 'Tester progress gauge: {current} of {target} testers ({percent}%)',
     },
     compliance: {
       tabCompliance: 'Play Policies & Validator',
@@ -2128,6 +2155,15 @@ export const TRANSLATIONS: Record<SupportedLanguage, TranslationMessages> = {
         'Solicitud APK enviada a {owner}. Al aceptarla se desbloqueará el workspace GitHub compartido.',
       errCollabFailed: 'Error al enviar la solicitud.',
       errCommentFailed: 'Error al comentar.',
+      gaugeTitle: 'Objetivo de 14 testers (Prueba cerrada)',
+      gaugeTargetReached: 'Objetivo alcanzado: listo para seguimiento de 14 días',
+      gaugeRemaining: 'Faltan {count} testers para el objetivo',
+      gaugeActiveApproved: 'Activos y aprobados',
+      gaugePending: 'Pendientes',
+      gaugeRemainingSlots: 'Plazas libres',
+      gaugeCompletedDays: '{count} testers completaron 14 días',
+      gaugeOfTarget: '{percent}% del objetivo de {target} testers',
+      gaugeAriaLabel: 'Medidor de progreso de testers: {current} de {target} testers ({percent}%)',
     },
     compliance: {
       tabCompliance: 'Reglas Play y Validador',
@@ -2764,6 +2800,15 @@ export const TRANSLATIONS: Record<SupportedLanguage, TranslationMessages> = {
         'Demande de collaboration APK envoyée à {owner}. L’acceptation débloque l’espace GitHub partagé.',
       errCollabFailed: 'Échec de l’envoi.',
       errCommentFailed: 'Échec du commentaire.',
+      gaugeTitle: 'Objectif 14 testeurs (Test fermé)',
+      gaugeTargetReached: 'Objectif atteint — suivi de 14 jours prêt',
+      gaugeRemaining: 'Encore {count} testeurs requis',
+      gaugeActiveApproved: 'Actifs & approuvés',
+      gaugePending: 'En attente',
+      gaugeRemainingSlots: 'Places libres',
+      gaugeCompletedDays: '{count} testeurs ont terminé les 14 jours',
+      gaugeOfTarget: '{percent}% de l’objectif de {target} testeurs',
+      gaugeAriaLabel: 'Jauge de progression des testeurs : {current} sur {target} testeurs ({percent}%)',
     },
     compliance: {
       tabCompliance: 'Règles Play & Validateur',

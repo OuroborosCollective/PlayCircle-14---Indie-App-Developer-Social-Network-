@@ -2,5 +2,7 @@
   "name": "PlayCircle 14",
   "description": "Soziales Netzwerk für Indie-App-Entwickler und Beta-Tester zum ehrlichen Meistern der Google Play 14-Tester-Hürde mit OAuth 2.0, Google Workspace und DSGVO-konformem AES-256-Export.",
   "requestFramePermissions": [],
-  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
 }

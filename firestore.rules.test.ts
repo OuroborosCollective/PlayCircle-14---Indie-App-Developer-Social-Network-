@@ -24,9 +24,14 @@ test('firestore rules enforce default-deny, email_verified, and validation helpe
   assert.match(rules, /collabWorkspaces\/\$\(collabId\)\)\.data\.status == 'accepted'/);
   // Circles, votes, comments
   assert.match(rules, /isValidCirclePost\(incoming\(\)\)/);
+  assert.match(rules, /'videoUrl'/);
   assert.match(rules, /isValidCircleVote\(incoming\(\)\)/);
   assert.match(rules, /isValidCircleComment\(incoming\(\)\)/);
   assert.match(rules, /existing\(\)\.circleId == circleId/);
+  // Null-resource guards on get rules so existence checks do not throw permission denied
+  assert.match(rules, /resource == null \|\| existing\(\)\.uid == userId/);
+  assert.match(rules, /resource == null \|\| existing\(\)\.participantA == request\.auth\.uid/);
+  assert.match(rules, /resource == null \|\| existing\(\)\.status in \['published', 'archived'\]/);
   // Terminal state lock on completed apps
   assert.match(rules, /existing\(\)\.status != 'completed'/);
   // No blanket allow list: if isSignedIn();

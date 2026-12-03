@@ -272,7 +272,7 @@ service cloud.firestore {
 
     function isValidCirclePost(data) {
       return data.keys().hasAll(['authorId', 'authorName', 'authorHandle', 'body', 'hashtags', 'status', 'areUpCount', 'areDownCount', 'commentsCount', 'createdAt', 'updatedAt'])
-        && data.keys().hasOnly(['authorId', 'authorName', 'authorHandle', 'authorPhotoURL', 'body', 'hashtags', 'imageUrl', 'linkUrl', 'linkedAppId', 'linkedAppTitle', 'linkedAppPackage', 'status', 'areUpCount', 'areDownCount', 'commentsCount', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['authorId', 'authorName', 'authorHandle', 'authorPhotoURL', 'body', 'hashtags', 'imageUrl', 'videoUrl', 'linkUrl', 'linkedAppId', 'linkedAppTitle', 'linkedAppPackage', 'status', 'areUpCount', 'areDownCount', 'commentsCount', 'createdAt', 'updatedAt'])
         && isValidId(data.authorId)
         && data.authorName is string && data.authorName.size() >= 2 && data.authorName.size() <= 80
         && data.authorHandle is string && data.authorHandle.size() >= 2 && data.authorHandle.size() <= 40
@@ -280,6 +280,7 @@ service cloud.firestore {
         && data.body is string && data.body.size() >= 1 && data.body.size() <= 1000
         && data.hashtags is list && data.hashtags.size() <= 10 && (data.hashtags.size() == 0 || (data.hashtags[0] is string && data.hashtags[0].size() <= 40))
         && (!('imageUrl' in data) || (data.imageUrl is string && data.imageUrl.size() <= 500))
+        && (!('videoUrl' in data) || (data.videoUrl is string && data.videoUrl.size() <= 500))
         && (!('linkUrl' in data) || (data.linkUrl is string && data.linkUrl.size() <= 400))
         && (!('linkedAppId' in data) || (data.linkedAppId is string && data.linkedAppId.size() <= 128))
         && (!('linkedAppTitle' in data) || (data.linkedAppTitle is string && data.linkedAppTitle.size() <= 100))
@@ -323,7 +324,7 @@ service cloud.firestore {
 
     // Public Developer & Tester Profiles (NO PII)
     match /usersPublic/{userId} {
-      allow get: if isValidId(userId) && existing().uid == userId;
+      allow get: if isValidId(userId) && (resource == null || existing().uid == userId);
       allow list: if existing().role in ['tester', 'developer', 'moderator', 'admin'];
       allow create: if isValidId(userId)
         && isOwner(userId)
@@ -389,7 +390,7 @@ service cloud.firestore {
 
     // Apps Catalog & Closed Testing Campaigns
     match /apps/{appId} {
-      allow get: if isValidId(appId) && existing().status in ['recruiting', 'active_14d', 'completed', 'archived'];
+      allow get: if isValidId(appId) && (resource == null || existing().status in ['recruiting', 'active_14d', 'completed', 'archived']);
       allow list: if existing().status in ['recruiting', 'active_14d', 'completed'];
       allow create: if isValidId(appId)
         && isVerifiedUser()
@@ -509,6 +510,7 @@ service cloud.firestore {
     // Tester Groups (Public & Private)
     match /groups/{groupId} {
       allow get: if isValidId(groupId) && (
+        resource == null ||
         existing().isPrivate == false ||
         (isVerifiedUser() && (existing().ownerId == request.auth.uid || exists(/databases/$(database)/documents/groups/$(groupId)/members/$(request.auth.uid)))) ||
         isAdmin()
@@ -574,7 +576,7 @@ service cloud.firestore {
 
     // 1:1 Direct Conversations
     match /conversations/{convId} {
-      allow get: if isValidId(convId) && isVerifiedUser() && (existing().participantA == request.auth.uid || existing().participantB == request.auth.uid || isAdmin());
+      allow get: if isValidId(convId) && isVerifiedUser() && (resource == null || existing().participantA == request.auth.uid || existing().participantB == request.auth.uid || isAdmin());
       allow list: if isVerifiedUser() && (existing().participantA == request.auth.uid || existing().participantB == request.auth.uid || isAdmin());
       allow create: if isValidId(convId)
         && isVerifiedUser()
@@ -750,7 +752,7 @@ service cloud.firestore {
 
     // Community Circles Feed, ARE-UP / ARE-Down Votes & Comments
     match /circles/{circleId} {
-      allow get: if isValidId(circleId) && existing().status in ['published', 'archived'];
+      allow get: if isValidId(circleId) && (resource == null || existing().status in ['published', 'archived']);
       allow list: if existing().status == 'published';
       allow create: if isValidId(circleId)
         && isVerifiedUser()
@@ -772,7 +774,7 @@ service cloud.firestore {
           isAdmin() || (
             existing().authorId == request.auth.uid
             && existing().status != 'archived'
-            && incoming().diff(existing()).affectedKeys().hasOnly(['body', 'hashtags', 'imageUrl', 'linkUrl', 'linkedAppId', 'linkedAppTitle', 'linkedAppPackage', 'status', 'updatedAt'])
+            && incoming().diff(existing()).affectedKeys().hasOnly(['body', 'hashtags', 'imageUrl', 'videoUrl', 'linkUrl', 'linkedAppId', 'linkedAppTitle', 'linkedAppPackage', 'status', 'updatedAt'])
           ) || (
             incoming().diff(existing()).affectedKeys().hasOnly(['areUpCount', 'areDownCount', 'commentsCount', 'updatedAt'])
             && incoming().areUpCount >= existing().areUpCount - 1 && incoming().areUpCount <= existing().areUpCount + 1

@@ -39,6 +39,7 @@ import { evaluateFeedbackQuality } from '../utils/rewardsEngine';
 import { useI18n } from '../i18n/I18nContext';
 import { translateCategory } from '../i18n/catalogI18n';
 import { interpolate } from '../i18n/types';
+import { TesterProgressGauge } from './TesterProgressGauge';
 
 interface AppDetailViewProps {
   app: IndieApp;
@@ -456,7 +457,10 @@ export function AppDetailView({
           <div className="flex items-center gap-2">
             <Users className="w-4 h-4 text-emerald-400" />
             <h3 className="text-base font-semibold text-[#E6EDF3]">
-              {interpolate(d.cohortHeading, { count: testers.length, target: app.targetTesters })}
+              {interpolate(d.cohortHeading, {
+                count: testers.length > 0 ? Math.max(testers.length, app.testersCount) : app.testersCount,
+                target: app.targetTesters || 14,
+              })}
             </h3>
           </div>
 
@@ -491,6 +495,12 @@ export function AppDetailView({
             </div>
           )}
         </div>
+
+        <TesterProgressGauge
+          testersCount={app.testersCount}
+          targetTesters={app.targetTesters}
+          testers={testers}
+        />
 
         {!currentUser ? (
           <p className="text-xs text-slate-400">{d.signInForCohorts}</p>

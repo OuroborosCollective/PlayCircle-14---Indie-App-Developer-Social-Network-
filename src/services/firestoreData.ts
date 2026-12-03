@@ -41,7 +41,7 @@ import {
   type UserPublicProfile,
   type UserRole,
 } from '../types/domain';
-import { db, handleFirestoreError, OperationType } from './firebase';
+import { auth, db, handleFirestoreError, OperationType } from './firebase';
 import { evaluateFeedbackQuality, type FeedbackQualityResult } from '../utils/rewardsEngine';
 
 function tsToIso(val: unknown): string | undefined {
@@ -64,83 +64,110 @@ function sanitizeHandle(raw: string): string {
 export async function ensureUserProfile(user: User): Promise<UserPublicProfile> {
   const publicPath = `usersPublic/${user.uid}`;
   const privatePath = `usersPrivate/${user.uid}`;
-  try {
-    const publicRef = doc(db, 'usersPublic', user.uid);
-    const snap = await getDoc(publicRef);
+  const publicRef = doc(db, 'usersPublic', user.uid);
+  const privateRef = doc(db, 'usersPrivate', user.uid);
 
-    const email = user.email || 'user@example.com';
-    const privateRef = doc(db, 'usersPrivate', user.uid);
-    await setDoc(
-      privateRef,
-      {
+  let snap;
+  try {
+    snap = await getDoc(publicRef);
+  } catch (error) {
+    handleFirestoreError(error, OperationType.GET, publicPath);
+  }
+
+  const rawEmail = (user.email || '').trim().slice(0, 254);
+  const email = rawEmail.length >= 3 ? rawEmail : 'user@example.com';
+
+  let privSnap;
+  try {
+    privSnap = await getDoc(privateRef);
+  } catch (error) {
+    handleFirestoreError(error, OperationType.GET, privatePath);
+  }
+
+  if (!privSnap.exists()) {
+    try {
+      await setDoc(privateRef, {
         uid: user.uid,
         email,
         emailNotifications: true,
         dsgvoConsentAt: serverTimestamp(),
         updatedAt: serverTimestamp(),
-      },
-      { merge: true }
-    );
-
-    if (snap.exists()) {
-      const d = snap.data();
-      return {
-        uid: d.uid,
-        displayName: d.displayName,
-        handle: d.handle,
-        photoURL: d.photoURL,
-        bio: d.bio,
-        developerConsoleId: d.developerConsoleId,
-        playDeveloperUrl: d.playDeveloperUrl,
-        deviceModel: d.deviceModel,
-        androidVersion: d.androidVersion,
-        interests: d.interests || [],
-        role: d.role,
-        xp: d.xp || 0,
-        qualityPoints: d.qualityPoints || 0,
-        feedbackQualityAvg: d.feedbackQualityAvg || 0,
-        githubLogin: d.githubLogin,
-        githubProfileUrl: d.githubProfileUrl,
-        testsCompleted: d.testsCompleted || 0,
-        reviewsWritten: d.reviewsWritten || 0,
-        appsSubmitted: d.appsSubmitted || 0,
-        createdAt: tsToIso(d.createdAt),
-        updatedAt: tsToIso(d.updatedAt),
-      };
+      });
+    } catch (error) {
+      handleFirestoreError(error, OperationType.CREATE, privatePath);
     }
-
-    const displayName = (user.displayName || email.split('@')[0] || 'Indie Dev').slice(
-      0,
-      VALIDATION_LIMITS.DISPLAY_NAME_MAX
-    );
-    const handle = sanitizeHandle(email.split('@')[0] || displayName);
-    const payload = {
-      uid: user.uid,
-      displayName: displayName.length >= 2 ? displayName : 'Indie Dev',
-      handle,
-      ...(user.photoURL ? { photoURL: user.photoURL.slice(0, 500) } : {}),
-      bio: '',
-      interests: ['Produktivität', 'Tools'],
-      role: 'developer' as UserRole,
-      xp: 0,
-      qualityPoints: 0,
-      feedbackQualityAvg: 0,
-      testsCompleted: 0,
-      reviewsWritten: 0,
-      appsSubmitted: 0,
-      createdAt: serverTimestamp(),
-      updatedAt: serverTimestamp(),
-    };
-    await setDoc(publicRef, payload);
-
-    return {
-      ...payload,
-      createdAt: new Date().toISOString(),
-      updatedAt: new Date().toISOString(),
-    };
-  } catch (error) {
-    handleFirestoreError(error, OperationType.WRITE, `${publicPath} | ${privatePath}`);
+  } else if (privSnap.data()?.email !== email) {
+    try {
+      await updateDoc(privateRef, {
+        email,
+        updatedAt: serverTimestamp(),
+      });
+    } catch (error) {
+      handleFirestoreError(error, OperationType.UPDATE, privatePath);
+    }
   }
+
+  if (snap.exists()) {
+    const d = snap.data();
+    return {
+      uid: d.uid,
+      displayName: d.displayName,
+      handle: d.handle,
+      photoURL: d.photoURL,
+      bio: d.bio,
+      developerConsoleId: d.developerConsoleId,
+      playDeveloperUrl: d.playDeveloperUrl,
+      deviceModel: d.deviceModel,
+      androidVersion: d.androidVersion,
+      interests: d.interests || [],
+      role: d.role,
+      xp: d.xp || 0,
+      qualityPoints: d.qualityPoints || 0,
+      feedbackQualityAvg: d.feedbackQualityAvg || 0,
+      githubLogin: d.githubLogin,
+      githubProfileUrl: d.githubProfileUrl,
+      testsCompleted: d.testsCompleted || 0,
+      reviewsWritten: d.reviewsWritten || 0,
+      appsSubmitted: d.appsSubmitted || 0,
+      createdAt: tsToIso(d.createdAt),
+      updatedAt: tsToIso(d.updatedAt),
+    };
+  }
+
+  const rawDisplayName = (user.displayName || email.split('@')[0] || 'Indie Dev')
+    .trim()
+    .slice(0, VALIDATION_LIMITS.DISPLAY_NAME_MAX);
+  const displayName = rawDisplayName.length >= 2 ? rawDisplayName : 'Indie Dev';
+  const handle = sanitizeHandle(email.split('@')[0] || displayName);
+  const payload = {
+    uid: user.uid,
+    displayName,
+    handle,
+    ...(user.photoURL?.trim() ? { photoURL: user.photoURL.trim().slice(0, 500) } : {}),
+    bio: '',
+    interests: ['Produktivität', 'Tools'],
+    role: 'developer' as UserRole,
+    xp: 0,
+    qualityPoints: 0,
+    feedbackQualityAvg: 0,
+    testsCompleted: 0,
+    reviewsWritten: 0,
+    appsSubmitted: 0,
+    createdAt: serverTimestamp(),
+    updatedAt: serverTimestamp(),
+  };
+
+  try {
+    await setDoc(publicRef, payload);
+  } catch (error) {
+    handleFirestoreError(error, OperationType.CREATE, publicPath);
+  }
+
+  return {
+    ...payload,
+    createdAt: new Date().toISOString(),
+    updatedAt: new Date().toISOString(),
+  };
 }
 
 export async function updateUserProfile(
@@ -549,7 +576,7 @@ export async function logTesterActiveDay(params: {
       status: nextStatus,
       updatedAt: serverTimestamp(),
     });
-    if (nextDays === 14) {
+    if (nextDays === 14 && auth.currentUser?.uid === params.testerId) {
       batch.update(doc(db, 'usersPublic', params.testerId), {
         testsCompleted: increment(1),
         xp: increment(25),
